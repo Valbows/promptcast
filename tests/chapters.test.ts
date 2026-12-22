@@ -5,6 +5,22 @@ import { initialShow } from "../lib/model";
 import { apply } from "../lib/studio";
 
 const url = "https://youtu.be/D7xdbQ_SFpU?si=2fpPe6kAiJxJWhsJ";
+test("Spotify shares replace the original playback time and deduplicate tracked links", () => {
+  const episode = "https://open.spotify.com/episode/6AMpYsZQF3lSTc8tLME2ua";
+  const chapters = "00:00 Intro\n01:08 Discussion";
+  const { topics } = parseChapters(
+    "Episode",
+    episode + "?si=share&t=5",
+    chapters,
+  );
+  assert.deepEqual(
+    topics.map((t) => t.url),
+    [episode + "?t=0", episode + "?t=68"],
+  );
+  assert.equal(parseChapters("Episode", episode, chapters, topics).skipped, 2);
+  const legacy = [{ ...topics[1], url: episode + "?t=5&si=old#t=68" }];
+  assert.equal(parseChapters("Episode", episode, chapters, legacy).skipped, 1);
+});
 const lines =
   "00:00 Introducing AI Software Factories\n01:08 Coding Agents vs. Software Factories\n[01:02:03] — Aftershow";
 

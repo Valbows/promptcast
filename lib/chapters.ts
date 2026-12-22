@@ -2,6 +2,13 @@ import { archive, type Topic } from "./model";
 
 function chapterUrl(source: URL, seconds: number) {
   const host = source.hostname.replace(/^(www|m)\./, "");
+  if (host === "open.spotify.com") {
+    const episode = source.pathname.match(
+      /^\/(?:intl-[^/]+\/)?episode\/([a-zA-Z0-9]+)\/?$/,
+    );
+    if (episode)
+      return "https://open.spotify.com/episode/" + episode[1] + "?t=" + seconds;
+  }
   let video: string | undefined;
   if (host === "youtu.be") video = source.pathname.split("/")[1];
   if (host === "youtube.com") {
@@ -17,6 +24,15 @@ function chapterUrl(source: URL, seconds: number) {
   return url.href;
 }
 
+function existingChapterUrl(topic: Topic) {
+  // Earlier Spotify imports saved the chapter time in the fragment.
+  const stamp = topic.url.match(/#t=(\d+)$/);
+  if (stamp && topic.url.includes("open.spotify.com/")) {
+    return chapterUrl(new URL(topic.url), Number(stamp[1]));
+  }
+  return topic.url;
+}
+
 export function parseChapters(
   episode: string,
   link: string,
@@ -25,7 +41,7 @@ export function parseChapters(
 ) {
   const topics: Topic[] = [];
   const errors: string[] = [];
-  const known = new Set([...archive, ...existing].map((t) => t.url));
+  const known = new Set([...archive, ...existing].map(existingChapterUrl));
   let skipped = 0;
   let source: URL;
   try {
