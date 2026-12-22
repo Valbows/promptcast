@@ -241,20 +241,33 @@ export function SegmentForm({
   episode,
   original,
   topic,
+  selected,
   save,
   move,
   remove,
 }: {
   episode: Episode;
   original?: Segment;
+  selected: string;
   topic?: Topic;
   save: Save;
   move: (delta: number) => void;
   remove: () => void;
 }) {
-  const [item, set] = useState(
-    original ? slotOf(original) : slot("Discussion", 5),
-  );
+  const emptySlots = topic
+    ? episode.segments.filter(
+        (s) =>
+          s.title === s.kind &&
+          !s.cue &&
+          !s.script &&
+          !s.evidence.length &&
+          !Object.keys(s.takes).length,
+      )
+    : [];
+  const first = emptySlots.find((x) => x.id === selected) || emptySlots[0];
+  const [destination, choose] = useState(first?.id || "");
+  const target = original || emptySlots.find((x) => x.id === destination);
+  const [item, set] = useState(target ? slotOf(target) : slot("Discussion", 5));
   const start = topic || original;
   const idx = original
     ? episode.segments.findIndex((a) => a.id === original.id)
@@ -263,10 +276,11 @@ export function SegmentForm({
     <form
       onSubmit={submit((f) =>
         save({
-          type: original ? "edit" : "add",
+          type: target ? "edit" : "add",
           episode: episode.id,
-          segment: original?.id,
-          before: original ? details(original) : "",
+          segment: target?.id,
+          before: target ? details(target) : "",
+          fill: Boolean(destination),
           slot: item,
           topic: topicOf({
             title: val(f, "title"),
@@ -277,6 +291,27 @@ export function SegmentForm({
         }),
       )}
     >
+      {emptySlots.length > 0 && (
+        <label>
+          Destination
+          <select
+            value={destination}
+            onChange={(ev) => {
+              const next = emptySlots.find((x) => x.id === ev.target.value);
+              choose(ev.target.value);
+              set(next ? slotOf(next) : slot("Discussion", 5));
+            }}
+          >
+            {emptySlots.map((x) => (
+              <option key={x.id} value={x.id}>
+                Segment {episode.segments.indexOf(x) + 1} · {x.kind} ·{" "}
+                {x.minutes} min
+              </option>
+            ))}
+            <option value="">Add a new segment</option>
+          </select>
+        </label>
+      )}
       <label>
         Topic
         <input

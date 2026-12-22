@@ -57,7 +57,14 @@ const actions = z.discriminatedUnion("type", [
     before: text,
   }),
   z.object({ type: z.literal("add"), episode: id, slot, topic }),
-  z.object({ type: z.literal("edit"), ...item, slot, topic, before: text }),
+  z.object({
+    type: z.literal("edit"),
+    ...item,
+    slot,
+    topic,
+    before: z.string(),
+    fill: z.boolean().optional(),
+  }),
   z.object({ type: z.literal("script"), ...item, value: text, before: text }),
   z.object({
     type: z.literal("move"),
@@ -230,6 +237,11 @@ export function apply(
       break;
     case "edit":
       if (a.before !== details(s)) conflict();
+      if (
+        a.fill &&
+        (s.script || s.evidence.length || Object.keys(s.takes).length)
+      )
+        conflict();
       Object.assign(s, a.slot, a.topic);
       break;
     case "script":

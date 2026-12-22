@@ -77,6 +77,7 @@ type Popup = {
   topic?: Topic;
   format?: Format;
   position?: string;
+  host?: Host;
   note: string;
 };
 export default function Page() {
@@ -120,6 +121,12 @@ function Studio() {
         go("planner");
         configure({ openai: "", perplexity: "" });
         findings(null);
+      }
+      if (previous.current !== snapshot.me) {
+        const active =
+          snapshot.episodes.find((item) => item.live) || snapshot.episodes[0];
+        setEid(active.id);
+        setSid(active.id === "fine-tuning" ? "draft-2" : active.segments[0].id);
       }
       previous.current = snapshot.me;
       offset.current = snapshot.now - Date.now();
@@ -169,8 +176,8 @@ function Studio() {
   function open(name: string, attrs: Partial<Popup> = {}) {
     warn("");
     findings(null);
-    if (!me && name !== "Episodes") {
-      chooseHost((attrs as { host?: Host }).host || "Val");
+    if (!me) {
+      chooseHost(attrs.host || "Val");
       name = "Host sign in";
     }
     setModal({ name, e, s, note: data.notes[s.id] || "", ...attrs });
@@ -193,6 +200,7 @@ function Studio() {
       }
       await refresh();
       close();
+      if (action.type === "format") go("Formats");
       if (action.type === "create") {
         setEid(res.id);
         setSid("");
@@ -200,6 +208,7 @@ function Studio() {
         selectTab("Host takes");
       }
       if (action.type === "add" || action.type === "edit") {
+        setEid(String(action.episode));
         setSid(res.id || String(action.segment));
         go("planner");
         selectTab("Host takes");
@@ -371,6 +380,7 @@ function Studio() {
             episode={ep}
             original={m.name === "Edit segment" ? d : undefined}
             topic={m.topic}
+            selected={m.s.id}
             save={save}
             move={(delta) =>
               save({ ...base, type: "move", delta, before: timing(ep) })
@@ -726,6 +736,12 @@ function Studio() {
       </div>
     </header>
   );
+  const matchingTopics = topics.filter((t) =>
+    [t.title, t.origin, t.cue]
+      .join(" ")
+      .toLowerCase()
+      .includes(search.toLowerCase()),
+  );
   const planner = (
     <>
       <div className="between overline">
@@ -953,9 +969,7 @@ function Studio() {
                   const t = s.takes[h];
                   const editAllowed = (!me || me === h) && !locked;
                   function edit(position?: string) {
-                    chooseHost(h);
-                    open("Your take", { position });
-                    if (!me) chooseHost(h);
+                    open("Your take", { position, host: h });
                   }
                   return (
                     <div className="hostcard" key={h}>
@@ -1126,34 +1140,27 @@ function Studio() {
           value={search}
           onChange={(ev) => filter(ev.target.value)}
         />
-        {topics
-          .filter((t) =>
-            (t.title + " " + t.origin + " " + t.cue)
-              .toLowerCase()
-              .includes(search.toLowerCase()),
-          )
-          .map((t, i) => (
-            <div key={i} className="panel entry between">
-              <div>
-                <small>
-                  {t.url ? (
-                    <LinkOut href={t.url}>{t.origin}</LinkOut>
-                  ) : (
-                    t.origin
-                  )}
-                </small>
-                <h3>{t.title}</h3>
-                <p>{t.cue}</p>
-              </div>
-              <Btn
-                disabled={locked}
-                onClick={() => open("Add segment", { topic: t })}
-              >
-                <Plus />
-                Use topic
-              </Btn>
+        {!matchingTopics.length && (
+          <p>No matching topics. Try another search.</p>
+        )}
+        {matchingTopics.map((t, i) => (
+          <div key={i} className="panel entry between">
+            <div>
+              <small>
+                {t.url ? <LinkOut href={t.url}>{t.origin}</LinkOut> : t.origin}
+              </small>
+              <h3>{t.title}</h3>
+              <p>{t.cue}</p>
             </div>
-          ))}
+            <Btn
+              disabled={locked}
+              onClick={() => open("Add segment", { topic: t })}
+            >
+              <Plus />
+              Use topic
+            </Btn>
+          </div>
+        ))}
         {locked && <p>Choose a draft episode to add topics.</p>}
       </div>
     </>
