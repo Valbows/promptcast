@@ -130,6 +130,51 @@ test("only exact excerpts from returned search results are reviewable", async (t
   assert.equal(res.findings[0].relation, "Challenges");
 });
 
+test("discovery keeps the active rundown in a large library", async (t) => {
+  const show = initialShow();
+  const episode = show.episodes[0];
+  show.imported = Array.from({ length: 100 }, (_, i) => ({
+    title: "Chapter " + i,
+    url: "",
+    cue: "",
+  }));
+  let previous: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, opts: RequestInit) => {
+    if (url.includes("perplexity")) {
+      return Response.json({
+        results: [
+          {
+            url: "https://example.org",
+            title: "Study",
+            snippet: "Study results",
+          },
+        ],
+      });
+    }
+    previous = JSON.parse(JSON.parse(String(opts.body)).input).brief.previous;
+    return Response.json({
+      output: [
+        {
+          type: "message",
+          content: [{ type: "output_text", text: '{"items":[]}' }],
+        },
+      ],
+    });
+  });
+  await research(show, {
+    type: "discover",
+    episode: episode.id,
+    segment: episode.segments[0].id,
+    focus: "",
+    openai: "test",
+    perplexity: "test",
+  });
+  assert.equal(previous.length, 100);
+  assert.ok(previous.includes("Chapter 0"));
+  for (const segment of episode.segments)
+    assert.ok(previous.includes(segment.title));
+});
+
 test("the same tab resumes only its host's current recording and keeps private notes hidden", async (t) => {
   const { rememberReader, resumeReader, notesHidden, setNotesHidden } =
     await import("../lib/reader");
