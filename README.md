@@ -20,6 +20,8 @@ Start local development with `npm run dev`. For production run `npm run build` a
 
 Choose Host sign in and set a password for your own profile. Signed-out readers see a sample rundown. Signed-in hosts share a studio with the same initial draft, separate private notes and a two-second sync interval. The topic library includes selected public chapters from Episodes 33 and 35 and topics from saved episodes.
 
-Use Formats to save a reusable schedule, or save one from a rundown. Reorder segments by dragging or using the edit menu. Select an overrun to preview rebalancing. Go live locks the episode, starts the script timer and allows handoff. A second host can take control after 15 seconds without a controller heartbeat. This view is for presenting the script during recording.
+Use **Topic library → Import chapters** to paste a prior episode link and timestamped chapter titles, one per line. Select the chapters to add. Previously imported timestamps are skipped.
+
+Use Formats to save a reusable schedule, or save one from a rundown. Reorder segments by dragging or using the edit menu. Select an overrun to preview rebalancing. Go live locks the episode, starts the script timer and allows handoff. A second host can take control after 15 seconds without a controller heartbeat. Refreshing the same tab rejoins the current recording and preserves the hide-notes preference when tab storage is available.
 
 Set OPENAI_API_KEY and PERPLEXITY_API_KEY on the server or enter both through AI settings for the current tab. Discovery uses the selected slot. Research sends the topic and shared perspectives to Perplexity Search and OpenAI Responses for sourced suggestions. Review excerpts against the original before pinning. The automated provider test uses fixtures.

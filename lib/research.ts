@@ -79,9 +79,19 @@ export async function research(show: Show, input: unknown) {
   const s = e?.segments.find((s) => s.id === segment);
   if (!e || !s) throw new RequestError("Select an active segment.");
   const discovery = type === "discover";
-  const previous = [...archive, ...show.episodes.flatMap((e) => e.segments)]
-    .map((s) => s.title)
-    .slice(0, 100);
+  // Reserve the current rundown before spending the rest of the brief on past coverage.
+  const previous = new Set(e.segments.map((segment) => segment.title));
+  for (const topic of archive) previous.add(topic.title);
+  const planned = show.episodes.flatMap((item) => item.segments);
+  const imported = show.imported ?? [];
+  for (
+    let i = 0;
+    previous.size < 100 && i < Math.max(planned.length, imported.length);
+    i++
+  ) {
+    if (planned[i]) previous.add(planned[i].title);
+    if (imported[i] && previous.size < 100) previous.add(imported[i].title);
+  }
   const brief = {
     show: "System Prompt, local AI for everyday users",
     episode: e.title,
@@ -89,7 +99,7 @@ export async function research(show: Show, input: unknown) {
     minutes: s.minutes,
     focus,
     ...(discovery
-      ? { previous }
+      ? { previous: Array.from(previous) }
       : { topic: s.title, question: s.cue, takes: s.takes }),
   };
   const query = discovery

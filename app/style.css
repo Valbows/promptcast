@@ -917,3 +917,9 @@ blockquote {
     gap: 4px;
   }
 }
+label.chapter {
+  flex: 1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}

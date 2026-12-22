@@ -129,3 +129,93 @@ test("only exact excerpts from returned search results are reviewable", async (t
   assert.equal(res.findings.length, 1);
   assert.equal(res.findings[0].relation, "Challenges");
 });
+
+test("discovery keeps the active rundown in a large library", async (t) => {
+  const show = initialShow();
+  const episode = show.episodes[0];
+  show.imported = Array.from({ length: 100 }, (_, i) => ({
+    title: "Chapter " + i,
+    url: "",
+    cue: "",
+  }));
+  let previous: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, opts: RequestInit) => {
+    if (url.includes("perplexity")) {
+      return Response.json({
+        results: [
+          {
+            url: "https://example.org",
+            title: "Study",
+            snippet: "Study results",
+          },
+        ],
+      });
+    }
+    previous = JSON.parse(JSON.parse(String(opts.body)).input).brief.previous;
+    return Response.json({
+      output: [
+        {
+          type: "message",
+          content: [{ type: "output_text", text: '{"items":[]}' }],
+        },
+      ],
+    });
+  });
+  await research(show, {
+    type: "discover",
+    episode: episode.id,
+    segment: episode.segments[0].id,
+    focus: "",
+    openai: "test",
+    perplexity: "test",
+  });
+  assert.equal(previous.length, 100);
+  assert.ok(previous.includes("Chapter 0"));
+  for (const segment of episode.segments)
+    assert.ok(previous.includes(segment.title));
+});
+
+test("the same tab resumes only its host's current recording and keeps private notes hidden", async (t) => {
+  const { rememberReader, resumeReader, notesHidden, setNotesHidden } =
+    await import("../lib/reader");
+  const storage = new Map<string, string>();
+  const mock = {
+    sessionStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    },
+  };
+  Object.defineProperty(globalThis, "window", {
+    value: mock,
+    configurable: true,
+  });
+  t.after(() => Reflect.deleteProperty(globalThis, "window"));
+  const show = initialShow(),
+    e = show.episodes[0];
+  const command = (command: string) =>
+    apply(
+      show,
+      {
+        type: "live",
+        episode: e.id,
+        revision: 0,
+        version: e.live?.version || "",
+        command,
+      },
+      "Val",
+      [],
+      0,
+    );
+  command("start");
+  rememberReader("Val", e.live?.recording);
+  setNotesHidden("Val", true);
+  command("next");
+  assert.equal(resumeReader("Val", show.episodes)?.live?.index, 1);
+  assert.equal(resumeReader("Peter", show.episodes), undefined);
+  assert.equal(notesHidden("Val"), true);
+  assert.equal(notesHidden("Peter"), false);
+  command("end");
+  command("start");
+  assert.equal(resumeReader("Val", show.episodes), undefined);
+});

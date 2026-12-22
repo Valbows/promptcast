@@ -58,6 +58,8 @@ import {
   SegmentForm,
   TakeForm,
 } from "./forms";
+import { ImportChapters } from "./import";
+import { rememberReader, resumeReader } from "../lib/reader";
 import { LiveView } from "./live";
 
 const nav = [
@@ -123,8 +125,15 @@ function Studio() {
         findings(null);
       }
       if (previous.current !== snapshot.me) {
+        const resume =
+          previous.current === undefined && snapshot.me
+            ? resumeReader(snapshot.me, snapshot.episodes)
+            : undefined;
+        if (resume) go("live");
         const active =
-          snapshot.episodes.find((item) => item.live) || snapshot.episodes[0];
+          resume ||
+          snapshot.episodes.find((item) => item.live) ||
+          snapshot.episodes[0];
         setEid(active.id);
         setSid(active.id === "fine-tuning" ? "draft-2" : active.segments[0].id);
       }
@@ -150,6 +159,12 @@ function Studio() {
       clearTimeout(timer);
     };
   }, []);
+  const currentRecording = state?.episodes.find((item) => item.id === eid)?.live
+    ?.recording;
+  useEffect(() => {
+    if (state?.me)
+      rememberReader(state.me, view === "live" ? currentRecording : undefined);
+  }, [view, state?.me, currentRecording]);
   if (!state)
     return (
       <main className="loading">
@@ -200,6 +215,7 @@ function Studio() {
       }
       await refresh();
       close();
+      if (action.type === "import") filter("");
       if (action.type === "format") go("Formats");
       if (action.type === "create") {
         setEid(res.id);
@@ -254,6 +270,8 @@ function Studio() {
     const ep = m.e;
     const discover = m.name === "Discover topics";
     switch (m.name) {
+      case "Import chapters":
+        return <ImportChapters existing={data.imported || []} save={save} />;
       case "Host sign in": {
         const registered = data.registered.includes(profile);
         return (
@@ -661,6 +679,7 @@ function Studio() {
 
   const locked = !!e.live;
   const topics = [
+    ...(data.imported || []),
     ...data.episodes.flatMap((ep) =>
       ep.segments
         .filter((seg) => seg.title !== seg.kind)
@@ -1126,10 +1145,16 @@ function Studio() {
       {episodeNavigation}
       <div className="between titlebar">
         <h1>Topic library</h1>
-        <Btn className="primary" onClick={() => searchAI(true)}>
-          <Sparkles />
-          Discover topics
-        </Btn>
+        <div className="group">
+          <Btn onClick={() => open("Import chapters")}>
+            <Plus />
+            Import chapters
+          </Btn>
+          <Btn className="primary" onClick={() => searchAI(true)}>
+            <Sparkles />
+            Discover topics
+          </Btn>
+        </div>
       </div>
       <div className="stack">
         <p>
@@ -1254,6 +1279,7 @@ function Studio() {
         {!modal && alert}
         {view === "live" && e.live ? (
           <LiveView
+            key={e.live.recording || e.id}
             episode={e}
             state={data}
             offset={offset.current}

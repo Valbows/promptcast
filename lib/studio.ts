@@ -1,3 +1,4 @@
+import { parseChapters } from "./chapters";
 import { details, takeKey, timing } from "./model";
 import { z } from "zod";
 import {
@@ -37,6 +38,13 @@ const topic = z.object({
 });
 const item = { episode: id, segment: id };
 const actions = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("import"),
+    title: label,
+    url: url.refine(Boolean),
+    lines: z.string().max(25000),
+    excluded: z.array(url).max(100),
+  }),
   z.object({
     type: z.literal("create"),
     title: label,
@@ -125,6 +133,20 @@ export function apply(
   now = Date.now(),
 ) {
   const a = actions.parse(input);
+  if (a.type === "import") {
+    const { topics, errors } = parseChapters(
+      a.title,
+      a.url,
+      a.lines,
+      show.imported,
+    );
+    if (errors.length) throw new RequestError(errors[0]);
+    const selected = topics.filter((t) => !a.excluded.includes(t.url));
+    if (!selected.length)
+      throw new RequestError("These chapters are already in the library.");
+    show.imported = [...selected, ...(show.imported || [])];
+    return;
+  }
   if (a.type === "format" || a.type === "create") {
     const id = crypto.randomUUID();
     const base = { id, title: a.title, target: a.target };
@@ -147,6 +169,7 @@ export function apply(
     if (a.command === "start") {
       if (l || a.revision !== revision) conflict();
       e.live = {
+        recording: crypto.randomUUID(),
         controller: host,
         started: now,
         index: 0,

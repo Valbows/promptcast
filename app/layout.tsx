@@ -6,9 +6,10 @@ export const metadata = {
   description: "Plan and present System Prompt episodes.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
+  // DS Kit applies the browser theme to both root elements before hydration.
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang="en" suppressHydrationWarning>
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }
