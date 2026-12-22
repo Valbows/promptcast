@@ -38,6 +38,7 @@ export type Segment = Slot &
     evidence: Evidence[];
   };
 export type Live = {
+  recording?: string;
   controller: Host;
   index: number;
   started: number | null;
@@ -52,7 +53,11 @@ export type Episode = {
   live?: Live;
   complete: boolean;
 };
-export type Show = { episodes: Episode[]; formats: Format[] };
+export type Show = {
+  imported?: Topic[];
+  episodes: Episode[];
+  formats: Format[];
+};
 export type Snapshot = Show & {
   me: Host | null;
   registered: Host[];

@@ -79,7 +79,11 @@ export async function research(show: Show, input: unknown) {
   const s = e?.segments.find((s) => s.id === segment);
   if (!e || !s) throw new RequestError("Select an active segment.");
   const discovery = type === "discover";
-  const previous = [...archive, ...show.episodes.flatMap((e) => e.segments)]
+  const previous = [
+    ...archive,
+    ...(show.imported || []),
+    ...show.episodes.flatMap((e) => e.segments),
+  ]
     .map((s) => s.title)
     .slice(0, 100);
   const brief = {

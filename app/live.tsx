@@ -1,3 +1,4 @@
+import { notesHidden, setNotesHidden } from "../lib/reader";
 import { useState, useEffect } from "react";
 import {
   ArrowLeft,
@@ -36,7 +37,7 @@ export function LiveView({
   const l = e.live!;
   const [browse, setBrowse] = useState<number | null>(null);
   const [now, tick] = useState(Date.now());
-  const [hide, setHide] = useState(false);
+  const [hide, setHide] = useState(() => notesHidden(state.me!));
   const [size, resize] = useState(20);
   useEffect(() => {
     const id = setInterval(() => tick(Date.now()), 250);
@@ -62,7 +63,12 @@ export function LiveView({
         <div className="group">
           <Btn onClick={() => resize(Math.max(16, size - 2))}>A−</Btn>
           <Btn onClick={() => resize(Math.min(36, size + 2))}>A+</Btn>
-          <Btn onClick={() => setHide(!hide)}>
+          <Btn
+            onClick={() => {
+              setNotesHidden(state.me!, !hide);
+              setHide(!hide);
+            }}
+          >
             {hide ? <Eye /> : <EyeOff />}
             {hide ? "Show notes" : "Hide notes"}
           </Btn>

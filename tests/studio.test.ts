@@ -129,3 +129,48 @@ test("only exact excerpts from returned search results are reviewable", async (t
   assert.equal(res.findings.length, 1);
   assert.equal(res.findings[0].relation, "Challenges");
 });
+
+test("the same tab resumes only its host's current recording and keeps private notes hidden", async (t) => {
+  const { rememberReader, resumeReader, notesHidden, setNotesHidden } =
+    await import("../lib/reader");
+  const storage = new Map<string, string>();
+  const mock = {
+    sessionStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    },
+  };
+  Object.defineProperty(globalThis, "window", {
+    value: mock,
+    configurable: true,
+  });
+  t.after(() => Reflect.deleteProperty(globalThis, "window"));
+  const show = initialShow(),
+    e = show.episodes[0];
+  const command = (command: string) =>
+    apply(
+      show,
+      {
+        type: "live",
+        episode: e.id,
+        revision: 0,
+        version: e.live?.version || "",
+        command,
+      },
+      "Val",
+      [],
+      0,
+    );
+  command("start");
+  rememberReader("Val", e.live?.recording);
+  setNotesHidden("Val", true);
+  command("next");
+  assert.equal(resumeReader("Val", show.episodes)?.live?.index, 1);
+  assert.equal(resumeReader("Peter", show.episodes), undefined);
+  assert.equal(notesHidden("Val"), true);
+  assert.equal(notesHidden("Peter"), false);
+  command("end");
+  command("start");
+  assert.equal(resumeReader("Val", show.episodes), undefined);
+});
