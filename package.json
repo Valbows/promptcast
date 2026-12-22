@@ -1,0 +1,30 @@
+{
+  "name": "promptcast",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "next build --webpack",
+    "dev": "next dev --webpack",
+    "start": "next start",
+    "check": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@devin/ds-kit": "file:vendor/devin-ds-kit.tgz",
+    "@fontsource-variable/inter": "^5.2.5",
+    "lucide-react": "0.545.0",
+    "next": "16.5.3",
+    "postgres": "^3.4.7",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "prettier": "^3.6.2",
+    "tsx": "^4.20.6",
+    "typescript": "~5.9.3"
+  }
+}
