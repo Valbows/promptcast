@@ -142,6 +142,7 @@ function Studio() {
       offset.current = snapshot.now - Date.now();
       set(snapshot);
       disconnect(false);
+      return snapshot;
     } catch {
       if (id === sequence.current) disconnect(true);
     }
@@ -151,8 +152,8 @@ function Studio() {
     let stop = false;
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
-      await refresh();
-      if (!stop) timer = setTimeout(poll, 2000);
+      const snapshot = await refresh();
+      if (!stop && !snapshot?.previewOnly) timer = setTimeout(poll, 2000);
     }
     poll();
     return () => {
@@ -282,6 +283,13 @@ function Studio() {
       case "Import chapters":
         return <ImportChapters existing={data.imported || []} save={save} />;
       case "Host sign in": {
+        if (data.previewOnly)
+          return (
+            <p>
+              This is a read-only preview. Host sign-in and editing will be
+              available once the studio database is connected.
+            </p>
+          );
         const registered = data.registered.includes(profile);
         return (
           <form
@@ -792,7 +800,7 @@ function Studio() {
           ) : (
             <Btn onClick={() => open("Host sign in")}>
               <LogIn />
-              Host sign in
+              {data.previewOnly ? "Read-only preview" : "Host sign in"}
             </Btn>
           )}
         </div>

@@ -17,6 +17,7 @@ const sql = postgres(process.env.DATABASE_URL!, {
   idle_timeout: 20,
 });
 const cookie = "promptcast_session";
+const previewOnly = !process.env.DATABASE_URL;
 const inviteOnly =
   process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
 const failures = new Map<string, number[]>();
@@ -131,15 +132,15 @@ function failure(error: unknown) {
 }
 export async function GET(req: NextRequest) {
   try {
-    const me = await identity(req);
-    const registered = (await sql`select host from promptcast.hosts`).map(
-      (x) => x.host,
-    );
-    const { show, revision } = await load();
+    const me = previewOnly ? null : await identity(req);
+    const registered = previewOnly
+      ? []
+      : (await sql`select host from promptcast.hosts`).map((x) => x.host);
     if (!me)
       return respond({
         ...initialShow(),
         me,
+        previewOnly,
         registered,
         inviteOnly,
         notes: {},
@@ -148,6 +149,7 @@ export async function GET(req: NextRequest) {
         now: Date.now(),
         ai: false,
       });
+    const { show, revision } = await load();
     const notes =
       await sql`select segment,body from promptcast.notes where host=${me}`;
     return respond({
@@ -167,6 +169,7 @@ export async function GET(req: NextRequest) {
 }
 export async function POST(req: NextRequest) {
   try {
+    if (previewOnly) throw new RequestError("This preview is read-only.", 503);
     if (req.headers.get("x-promptcast") !== "1")
       throw new RequestError("Invalid request", 403);
     const raw = await req.text();

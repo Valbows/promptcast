@@ -62,6 +62,7 @@ export type Snapshot = Show & {
   me: Host | null;
   registered: Host[];
   inviteOnly: boolean;
+  previewOnly?: boolean;
   online: Host[];
   notes: Record<string, string>;
   now: number;
