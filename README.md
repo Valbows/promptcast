@@ -1,6 +1,6 @@
 # Promptcast
 
-A shared production desk for System Prompt, built with Next.js, TypeScript and Supabase Postgres. Use a private deployment accessible to the two hosts. Each profile is claimed by its first sign-in. Set up both before sharing access more widely.
+A shared production desk for System Prompt, built with Next.js, TypeScript and Supabase Postgres. Production profiles require invitations. Local development allows first sign-in to create each profile.
 
 ## Run
 
@@ -18,7 +18,23 @@ Start local development with `npm run dev`. For production run `npm run build` a
 
 ## Production workflow
 
-Choose Host sign in and set a password for your own profile. Signed-out readers see a sample rundown. Signed-in hosts share a studio with the same initial draft, separate private notes and a two-second sync interval. The topic library includes selected public chapters from Episodes 33 and 35 and topics from saved episodes.
+For Vercel, set the server-side `DATABASE_URL` to a hosted Supabase transaction pooler URI with TLS. Apply both SQL migrations in order. Use a separate database for development and previews. Production requires a single-use invitation to set up a profile. Existing hosts sign in with their usual passwords. In the account menu, choose **Invite Peter** or **Invite Val** and share the code privately. Replacing a code invalidates the previous one. Codes expire after 24 hours.
+
+Only for a fresh production database with no hosts, run the following in the Supabase SQL editor to generate the first Val invitation. Use the returned code in **Host sign in → Val**.
+
+```sql
+with invitation as (select gen_random_uuid()::text as code),
+created as (
+  insert into promptcast.invitations(host, code_hash, expires)
+  select 'Val', encode(sha256(convert_to(code, 'UTF8')), 'hex'), now() + interval '24 hours'
+  from invitation where not exists (select 1 from promptcast.hosts)
+  on conflict (host) do update set code_hash=excluded.code_hash, expires=excluded.expires
+  returning host
+)
+select code from invitation cross join created;
+```
+
+Signed-out readers see a sample rundown. Signed-in hosts share a studio with the same initial draft, separate private notes and a two-second sync interval. The topic library includes selected public chapters from Episodes 33 and 35 and topics from saved episodes.
 
 Use **Topic library → Import chapters** to paste a prior episode link and timestamped chapter titles, one per line. Select the chapters to add. Previously imported timestamps are skipped.
 

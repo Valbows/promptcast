@@ -81,6 +81,7 @@ type Popup = {
   position?: string;
   host?: Host;
   note: string;
+  invitation?: { host: Host; code: string };
 };
 export default function Page() {
   return (
@@ -209,6 +210,14 @@ function Studio() {
     warn("");
     try {
       const res = await request(action);
+      if (action.type === "invite") {
+        setModal((current) =>
+          current?.name === "Account"
+            ? { ...current, invitation: res }
+            : current,
+        );
+        return;
+      }
       if (action.type === "research" || action.type === "discover") {
         findings(res.findings);
         return;
@@ -282,6 +291,7 @@ function Studio() {
                 register: !registered,
                 host: profile,
                 password: String(f.get("password")),
+                code: f.get("code") || "",
               }),
             )}
           >
@@ -301,6 +311,20 @@ function Studio() {
                 </Btn>
               ))}
             </div>
+            {!registered && data.inviteOnly && (
+              <label>
+                Invitation code for {profile}
+                <input
+                  key={profile}
+                  name="code"
+                  required
+                  maxLength={100}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                />
+              </label>
+            )}
             <label>
               {registered ? "Password" : "Create your password"}
               <input
@@ -331,6 +355,26 @@ function Studio() {
                 {h} · {data.online.includes(h) ? "Online" : "Away"}
               </div>
             ))}
+            {data.inviteOnly && data.registered.length === 1 && (
+              <>
+                {m.invitation && (
+                  <label>
+                    Share this code privately with {m.invitation.host}. It
+                    expires in 24 hours.
+                    <input
+                      readOnly
+                      value={m.invitation.code}
+                      onFocus={(event) => event.target.select()}
+                    />
+                  </label>
+                )}
+                <Btn onClick={() => save({ type: "invite" })}>
+                  {m.invitation
+                    ? "Replace invitation code"
+                    : "Invite " + (me === "Val" ? "Peter" : "Val")}
+                </Btn>
+              </>
+            )}
             <Btn onClick={() => open("AI settings")}>AI settings</Btn>
             <Btn onClick={() => save({ type: "logout" })}>Sign out</Btn>
           </div>
