@@ -81,6 +81,7 @@ type Popup = {
   position?: string;
   host?: Host;
   note: string;
+  invitation?: { host: Host; code: string };
 };
 export default function Page() {
   return (
@@ -141,6 +142,7 @@ function Studio() {
       offset.current = snapshot.now - Date.now();
       set(snapshot);
       disconnect(false);
+      return snapshot;
     } catch {
       if (id === sequence.current) disconnect(true);
     }
@@ -150,8 +152,8 @@ function Studio() {
     let stop = false;
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
-      await refresh();
-      if (!stop) timer = setTimeout(poll, 2000);
+      const snapshot = await refresh();
+      if (!stop && !snapshot?.previewOnly) timer = setTimeout(poll, 2000);
     }
     poll();
     return () => {
@@ -209,6 +211,14 @@ function Studio() {
     warn("");
     try {
       const res = await request(action);
+      if (action.type === "invite") {
+        setModal((current) =>
+          current?.name === "Account"
+            ? { ...current, invitation: res }
+            : current,
+        );
+        return;
+      }
       if (action.type === "research" || action.type === "discover") {
         findings(res.findings);
         return;
@@ -273,6 +283,13 @@ function Studio() {
       case "Import chapters":
         return <ImportChapters existing={data.imported || []} save={save} />;
       case "Host sign in": {
+        if (data.previewOnly)
+          return (
+            <p>
+              This is a read-only preview. Host sign-in and editing will be
+              available once the studio database is connected.
+            </p>
+          );
         const registered = data.registered.includes(profile);
         return (
           <form
@@ -282,6 +299,7 @@ function Studio() {
                 register: !registered,
                 host: profile,
                 password: String(f.get("password")),
+                code: f.get("code") || "",
               }),
             )}
           >
@@ -301,6 +319,20 @@ function Studio() {
                 </Btn>
               ))}
             </div>
+            {!registered && data.inviteOnly && (
+              <label>
+                Invitation code for {profile}
+                <input
+                  key={profile}
+                  name="code"
+                  required
+                  maxLength={100}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                />
+              </label>
+            )}
             <label>
               {registered ? "Password" : "Create your password"}
               <input
@@ -331,6 +363,26 @@ function Studio() {
                 {h} · {data.online.includes(h) ? "Online" : "Away"}
               </div>
             ))}
+            {data.inviteOnly && data.registered.length === 1 && (
+              <>
+                {m.invitation && (
+                  <label>
+                    Share this code privately with {m.invitation.host}. It
+                    expires in 24 hours.
+                    <input
+                      readOnly
+                      value={m.invitation.code}
+                      onFocus={(event) => event.target.select()}
+                    />
+                  </label>
+                )}
+                <Btn onClick={() => save({ type: "invite" })}>
+                  {m.invitation
+                    ? "Replace invitation code"
+                    : "Invite " + (me === "Val" ? "Peter" : "Val")}
+                </Btn>
+              </>
+            )}
             <Btn onClick={() => open("AI settings")}>AI settings</Btn>
             <Btn onClick={() => save({ type: "logout" })}>Sign out</Btn>
           </div>
@@ -748,7 +800,7 @@ function Studio() {
           ) : (
             <Btn onClick={() => open("Host sign in")}>
               <LogIn />
-              Host sign in
+              {data.previewOnly ? "Read-only preview" : "Host sign in"}
             </Btn>
           )}
         </div>

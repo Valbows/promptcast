@@ -17,6 +17,9 @@ const sql = postgres(process.env.DATABASE_URL!, {
   idle_timeout: 20,
 });
 const cookie = "promptcast_session";
+const previewOnly = !process.env.DATABASE_URL;
+const inviteOnly =
+  process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
 const failures = new Map<string, number[]>();
 const token = (req: NextRequest) => hash(req.cookies.get(cookie)?.value || "");
 async function identity(req: NextRequest): Promise<Host | null> {
@@ -42,12 +45,26 @@ function respond(data: unknown) {
     headers: { "Cache-Control": "private, no-store" },
   });
 }
+async function invite(me: Host) {
+  const host = me === "Val" ? "Peter" : "Val";
+  const code = randomBytes(16).toString("base64url");
+  const created = await sql`
+    insert into promptcast.invitations(host,code_hash,expires)
+    select ${host}, ${hash(code)}, now() + interval '24 hours'
+    where not exists (select 1 from promptcast.hosts where host=${host})
+    on conflict (host) do update set code_hash=excluded.code_hash, expires=excluded.expires
+    returning host`;
+  if (!created.length)
+    throw new RequestError("Your cohost already has a profile.");
+  return respond({ code, host });
+}
 async function login(data: unknown) {
-  const { host, password, register } = z
+  const { host, password, register, code } = z
     .object({
       host: z.enum(hosts),
       password: z.string().min(8).max(200),
       register: z.boolean(),
+      code: z.string().trim().max(100).default(""),
     })
     .parse(data);
   const recent = (failures.get(host) || []).filter(
@@ -59,20 +76,34 @@ async function login(data: unknown) {
   const [record] = await sql`select * from promptcast.hosts where host=${host}`;
   const salt = record?.salt || random();
   const key = (await derive(password, salt, 64)) as Buffer;
-  if (register) {
-    const created =
-      await sql`insert into promptcast.hosts(host,salt,password_hash) values (${host},${salt},${key.toString("hex")}) on conflict do nothing returning host`;
-    if (!created.length)
-      throw new RequestError("This profile already exists. Sign in instead.");
-  } else if (
-    !record ||
-    !timingSafeEqual(key, Buffer.from(record.password_hash, "hex"))
+  if (
+    !register &&
+    (!record || !timingSafeEqual(key, Buffer.from(record.password_hash, "hex")))
   ) {
     throw new RequestError("Check your host and password.", 401);
   }
-  failures.delete(host);
   const secret = random();
-  await sql`insert into promptcast.sessions(token_hash,host) values(${hash(secret)},${host})`;
+  await sql.begin(async (tx) => {
+    if (register) {
+      if (inviteOnly) {
+        const redeemed = await tx`
+          delete from promptcast.invitations
+          where host=${host} and code_hash=${hash(code)} and expires > now()
+          returning host`;
+        if (!redeemed.length)
+          throw new RequestError(
+            "Check your invitation code or request a new one.",
+            403,
+          );
+      }
+      const created =
+        await tx`insert into promptcast.hosts(host,salt,password_hash) values (${host},${salt},${key.toString("hex")}) on conflict do nothing returning host`;
+      if (!created.length)
+        throw new RequestError("This profile already exists. Sign in instead.");
+    }
+    await tx`insert into promptcast.sessions(token_hash,host) values(${hash(secret)},${host})`;
+  });
+  failures.delete(host);
   const reply = respond({ ok: true });
   reply.cookies.set(cookie, secret, {
     httpOnly: true,
@@ -101,22 +132,24 @@ function failure(error: unknown) {
 }
 export async function GET(req: NextRequest) {
   try {
-    const me = await identity(req);
-    const registered = (await sql`select host from promptcast.hosts`).map(
-      (x) => x.host,
-    );
-    const { show, revision } = await load();
+    const me = previewOnly ? null : await identity(req);
+    const registered = previewOnly
+      ? []
+      : (await sql`select host from promptcast.hosts`).map((x) => x.host);
     if (!me)
       return respond({
         ...initialShow(),
         me,
+        previewOnly,
         registered,
+        inviteOnly,
         notes: {},
         online: [],
         revision: -1,
         now: Date.now(),
         ai: false,
       });
+    const { show, revision } = await load();
     const notes =
       await sql`select segment,body from promptcast.notes where host=${me}`;
     return respond({
@@ -124,6 +157,7 @@ export async function GET(req: NextRequest) {
       revision,
       me,
       registered,
+      inviteOnly,
       notes: Object.fromEntries(notes.map((n) => [n.segment, n.body])),
       online: await online(),
       now: Date.now(),
@@ -135,6 +169,7 @@ export async function GET(req: NextRequest) {
 }
 export async function POST(req: NextRequest) {
   try {
+    if (previewOnly) throw new RequestError("This preview is read-only.", 503);
     if (req.headers.get("x-promptcast") !== "1")
       throw new RequestError("Invalid request", 403);
     const raw = await req.text();
@@ -143,6 +178,7 @@ export async function POST(req: NextRequest) {
     if (data.type === "login") return await login(data);
     const me = await identity(req);
     if (!me) throw new RequestError("Sign in to continue.", 401);
+    if (data.type === "invite") return await invite(me);
     if (data.type === "logout") {
       await sql`delete from promptcast.sessions where token_hash=${token(req)}`;
       const res = respond({ ok: true });
