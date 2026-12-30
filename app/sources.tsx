@@ -285,12 +285,11 @@ export function VideoSearch({
   }
   function search(next = false) {
     run("Searching YouTube…", async () => {
-      const query = new URLSearchParams(params);
-      if (next && page?.value.next) {
-        query.set("page", page.value.next);
-        query.set("after", page.value.after);
-      }
-      const result = await read<SearchPage>("/api/youtube/search?" + query);
+      const query =
+        next && page?.value.next
+          ? { ...params, page: page.value.next, after: page.value.after }
+          : params;
+      const result = await read<SearchPage>("/api/youtube/search", query);
       setPage(result);
     });
   }

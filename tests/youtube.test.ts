@@ -1,4 +1,16 @@
 import { test } from "node:test";
+import { NextRequest } from "next/server";
+import * as searchRoute from "../app/api/youtube/search/route";
+
+test("YouTube searches require an explicit Promptcast request", async () => {
+  assert.equal("GET" in searchRoute, false);
+  const res = await searchRoute.POST(
+    new NextRequest("https://example.com/api/youtube/search", {
+      method: "POST",
+    }),
+  );
+  assert.ok([403, 503].includes(res.status));
+});
 import assert from "node:assert/strict";
 import { videoId, searchYoutube, publicVideos } from "../lib/youtube";
 import { channelFor, seal, unseal } from "../lib/channel";
