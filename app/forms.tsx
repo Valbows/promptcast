@@ -346,6 +346,8 @@ export function SegmentForm({
     <form
       onSubmit={submit(() => {
         if (blocked) return;
+        const source = topic || latest;
+        const url = draft.url.trim();
         save({
           type: target ? "edit" : "add",
           episode: episode.id,
@@ -356,8 +358,8 @@ export function SegmentForm({
           topic: topicOf({
             title: draft.title.trim(),
             cue: draft.cue.trim(),
-            url: draft.url.trim(),
-            origin: start?.origin,
+            url,
+            origin: source?.url === url ? source.origin : undefined,
           }),
         });
       })}

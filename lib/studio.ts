@@ -7,6 +7,7 @@ import {
   hosts,
   minutes,
   newSegment,
+  topicOf,
   type Show,
   type Host,
 } from "./model";
@@ -265,7 +266,7 @@ export function apply(
         (s.script || s.evidence.length || Object.keys(s.takes).length)
       )
         conflict();
-      Object.assign(s, a.slot, a.topic);
+      Object.assign(s, a.slot, topicOf(a.topic));
       break;
     case "script":
       if (a.before !== s.script) conflict();
