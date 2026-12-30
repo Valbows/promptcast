@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { SegmentForm, TextEditor } from "../app/forms";
 import { initialShow } from "../lib/model";
 
+const disabledSubmit = /<button(?=[^>]* type="submit")[^>]* disabled=""/;
+
 test("segment review tracks the edited ID across reorders and compares only shared fields", () => {
   const episode = initialShow().episodes[0];
   const original = episode.segments[1];
@@ -25,6 +27,7 @@ test("segment review tracks the edited ID across reorders and compares only shar
     );
   edited.takes.Peter = { position: "Exploring", summary: "A separate edit" };
   assert.doesNotMatch(render(), /changed on another device/);
+  assert.doesNotMatch(render(), disabledSubmit);
   edited.cue = "Should we run this locally?";
   edited.minutes += 2;
   const comparison = render();
@@ -32,7 +35,7 @@ test("segment review tracks the edited ID across reorders and compares only shar
   assert.match(comparison, /Minutes changed/);
   assert.ok(comparison.includes(edited.cue));
   assert.doesNotMatch(comparison, /A separate edit/);
-  assert.match(comparison, /<button[^>]*disabled[^>]*>[^<]*Save segment/);
+  assert.match(comparison, disabledSubmit);
   latestEpisode.segments = latestEpisode.segments.filter(
     (s) => s.id !== original.id,
   );
@@ -53,5 +56,5 @@ test("a cleared script still shows both versions and blocks a stale save", () =>
   assert.match(html, /Empty/);
   assert.match(html, /Use saved/);
   assert.match(html, /Keep draft/);
-  assert.match(html, /<button[^>]*disabled[^>]*>[^<]*Save script/);
+  assert.match(html, disabledSubmit);
 });
