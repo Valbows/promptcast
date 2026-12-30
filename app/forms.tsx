@@ -237,8 +237,52 @@ export function NewEpisode({
     </form>
   );
 }
+function ReviewChange({
+  label,
+  saved,
+  draft,
+  resolve,
+}: {
+  label: string;
+  saved: string | number | boolean;
+  draft: string | number | boolean;
+  resolve: (useSaved: boolean) => void;
+}) {
+  function display(value: typeof saved) {
+    if (typeof value === "boolean") return value ? "Fixed" : "Flexible";
+    return value === "" ? "Empty" : value;
+  }
+  return (
+    <section className="comparison" aria-label={label + " changes"}>
+      <strong>{label} changed on another device</strong>
+      <div>
+        <small>Latest saved</small>
+        <p>{display(saved)}</p>
+        <Btn onClick={() => resolve(true)}>Use saved</Btn>
+      </div>
+      <div>
+        <small>Your draft</small>
+        <p>{display(draft)}</p>
+        <Btn onClick={() => resolve(false)}>Keep draft</Btn>
+      </div>
+    </section>
+  );
+}
+
+const segmentLabels = {
+  title: "Topic",
+  cue: "Discussion question",
+  url: "Source link",
+  kind: "Type",
+  minutes: "Minutes",
+  lead: "Lead",
+  locked: "Timing",
+};
+type SegmentField = keyof typeof segmentLabels;
+
 export function SegmentForm({
   episode,
+  latestEpisode,
   original,
   topic,
   selected,
@@ -247,6 +291,7 @@ export function SegmentForm({
   remove,
 }: {
   episode: Episode;
+  latestEpisode: Episode;
   original?: Segment;
   selected: string;
   topic?: Topic;
@@ -267,29 +312,57 @@ export function SegmentForm({
   const first = emptySlots.find((x) => x.id === selected) || emptySlots[0];
   const [destination, choose] = useState(first?.id || "");
   const target = original || emptySlots.find((x) => x.id === destination);
-  const [item, set] = useState(target ? slotOf(target) : slot("Discussion", 5));
   const start = topic || original;
+  const [draft, setDraft] = useState({
+    ...(target ? slotOf(target) : slot("Discussion", 5)),
+    title: start?.title ?? "",
+    cue: start?.cue ?? "",
+    url: start?.url ?? "",
+  });
+  const [reviewed, setReviewed] = useState(original);
+  const latest = latestEpisode.segments.find((s) => s.id === target?.id);
+  const changed = (Object.keys(segmentLabels) as SegmentField[]).filter(
+    (key) => reviewed && latest && reviewed[key] !== latest[key],
+  );
+  const removed = target && !latest;
+  const occupied =
+    destination &&
+    target &&
+    latest &&
+    (details(target) !== details(latest) ||
+      latest.script ||
+      latest.evidence.length ||
+      Object.keys(latest.takes).length);
+  const blocked = !!(
+    removed ||
+    occupied ||
+    changed.length ||
+    latestEpisode.live
+  );
   const idx = original
     ? episode.segments.findIndex((a) => a.id === original.id)
     : -1;
   return (
     <form
-      onSubmit={submit((f) =>
+      onSubmit={submit(() => {
+        if (blocked) return;
+        const source = topic || latest;
+        const url = draft.url.trim();
         save({
           type: target ? "edit" : "add",
           episode: episode.id,
           segment: target?.id,
-          before: target ? details(target) : "",
+          before: latest ? details(latest) : "",
           fill: Boolean(destination),
-          slot: item,
+          slot: slotOf(draft),
           topic: topicOf({
-            title: val(f, "title"),
-            cue: val(f, "cue"),
-            url: val(f, "url"),
-            origin: start?.origin,
+            title: draft.title.trim(),
+            cue: draft.cue.trim(),
+            url,
+            origin: source?.url === url ? source.origin : undefined,
           }),
-        }),
-      )}
+        });
+      })}
     >
       {emptySlots.length > 0 && (
         <label>
@@ -299,7 +372,10 @@ export function SegmentForm({
             onChange={(ev) => {
               const next = emptySlots.find((x) => x.id === ev.target.value);
               choose(ev.target.value);
-              set(next ? slotOf(next) : slot("Discussion", 5));
+              setDraft({
+                ...draft,
+                ...(next ? slotOf(next) : slot("Discussion", 5)),
+              });
             }}
           >
             {emptySlots.map((x) => (
@@ -318,24 +394,65 @@ export function SegmentForm({
           name="title"
           maxLength={180}
           required
-          defaultValue={start?.title}
+          value={draft.title}
+          onChange={(event) =>
+            setDraft({ ...draft, title: event.target.value })
+          }
         />
       </label>
       <label>
         Discussion question
-        <textarea name="cue" defaultValue={start?.cue} rows={3} />
+        <textarea
+          name="cue"
+          rows={3}
+          value={draft.cue}
+          onChange={(event) => setDraft({ ...draft, cue: event.target.value })}
+        />
       </label>
-      <SlotFields item={item} update={set} />
+      <SlotFields
+        item={draft}
+        update={(next) => setDraft({ ...draft, ...slotOf(next) })}
+      />
       <label>
         Original episode or source link
         <input
           name="url"
           type="url"
           placeholder="https://"
-          defaultValue={start?.url}
+          value={draft.url}
+          onChange={(event) => setDraft({ ...draft, url: event.target.value })}
         />
       </label>
-      {original && (
+      {latestEpisode.live && (
+        <p role="status">
+          Recording in progress. Editing resumes when recording ends.
+        </p>
+      )}
+      {removed && (
+        <p role="status">
+          This segment was removed. You can still copy your draft.
+        </p>
+      )}
+      {!!occupied && (
+        <p role="status">
+          This slot changed on another device. Choose another destination.
+        </p>
+      )}
+      {latest &&
+        reviewed &&
+        changed.map((key) => (
+          <ReviewChange
+            key={key}
+            label={segmentLabels[key]}
+            saved={latest[key]}
+            draft={draft[key]}
+            resolve={(useSaved) => {
+              if (useSaved) setDraft({ ...draft, [key]: latest[key] });
+              setReviewed({ ...reviewed, [key]: latest[key] });
+            }}
+          />
+        ))}
+      {original && !blocked && (
         <div className="group">
           <Btn disabled={!idx} onClick={() => move(-1)}>
             <ArrowUp />
@@ -357,8 +474,64 @@ export function SegmentForm({
           </Btn>
         </div>
       )}
-      <Btn type="submit" className="primary">
+      <Btn type="submit" className="primary" disabled={blocked}>
         {original ? "Save segment" : "Add to rundown"}
+      </Btn>
+    </form>
+  );
+}
+export function TextEditor({
+  initial,
+  latest,
+  label,
+  action,
+  save,
+  blocked,
+}: {
+  initial: string;
+  latest: string;
+  label: string;
+  action: "notes" | "script";
+  save: Save;
+  blocked?: string;
+}) {
+  const [draft, setDraft] = useState(initial);
+  const [before, setBefore] = useState(initial);
+  const changed = latest !== before;
+  return (
+    <form
+      onSubmit={submit(() => {
+        if (!blocked && !changed)
+          save({ type: action, before, value: draft.trim() });
+      })}
+    >
+      <label>
+        {label}
+        <textarea
+          name="value"
+          rows={9}
+          value={draft}
+          maxLength={10000}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+      </label>
+      {blocked ? (
+        <p role="status">{blocked}</p>
+      ) : (
+        changed && (
+          <ReviewChange
+            label={action === "notes" ? "Private note" : "Script"}
+            saved={latest}
+            draft={draft}
+            resolve={(useSaved) => {
+              if (useSaved) setDraft(latest);
+              setBefore(latest);
+            }}
+          />
+        )
+      )}
+      <Btn type="submit" className="primary" disabled={!!blocked || changed}>
+        Save {action}
       </Btn>
     </form>
   );

@@ -3,13 +3,44 @@ import assert from "node:assert/strict";
 import {
   balance,
   context,
+  details,
   initialShow,
   minutes,
+  newSegment,
+  slot,
   takeKey,
   timing,
 } from "../lib/model";
 import { apply } from "../lib/studio";
 import { research } from "../lib/research";
+
+test("a reviewed draft link replaces the attribution of a concurrently filled slot", () => {
+  const show = initialShow();
+  const episode = show.episodes[0];
+  const timingSlot = slot("Discussion", 5);
+  const segment = newSegment(timingSlot);
+  episode.segments.push(segment);
+  const edit = {
+    type: "edit",
+    episode: episode.id,
+    segment: segment.id,
+    slot: timingSlot,
+    before: details(segment),
+  };
+  const chapter = {
+    title: "A chapter",
+    cue: "",
+    url: "https://example.com/chapter",
+    origin: "Episode 35",
+  };
+  apply(show, { ...edit, topic: chapter, fill: true }, "Peter", [], 0);
+  assert.equal(segment.origin, chapter.origin);
+  const topic = { title: "My draft", cue: "", url: "https://example.com/new" };
+  assert.throws(() => apply(show, { ...edit, topic }, "Val", [], 1));
+  apply(show, { ...edit, before: details(segment), topic }, "Val", [], 1);
+  assert.equal(segment.url, topic.url);
+  assert.equal(segment.origin, undefined);
+});
 
 test("timing preview honors locked slots and leaves the template alone", () => {
   const show = initialShow(),

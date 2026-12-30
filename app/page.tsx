@@ -56,6 +56,7 @@ import {
   FormatEditor,
   NewEpisode,
   SegmentForm,
+  TextEditor,
   TakeForm,
 } from "./forms";
 import { ImportChapters } from "./import";
@@ -278,6 +279,8 @@ function Studio() {
   function overlay(m: Popup) {
     const d = m.s;
     const ep = m.e;
+    const latestEpisode = data.episodes.find((item) => item.id === ep.id);
+    if (!latestEpisode) return <p>This episode is no longer available.</p>;
     const discover = m.name === "Discover topics";
     switch (m.name) {
       case "Import chapters":
@@ -448,6 +451,7 @@ function Studio() {
         return (
           <SegmentForm
             episode={ep}
+            latestEpisode={latestEpisode}
             original={m.name === "Edit segment" ? d : undefined}
             topic={m.topic}
             selected={m.s.id}
@@ -507,33 +511,28 @@ function Studio() {
       case "Private notes":
       case "Edit script": {
         const privateNote = m.name === "Private notes";
-        const before = privateNote ? m.note : d.script;
+        const latest = latestEpisode.segments.find((item) => item.id === d.id);
+        let blocked;
+        if (!latest)
+          blocked = "This segment was removed. You can still copy your draft.";
+        else if (!privateNote && latestEpisode.live)
+          blocked =
+            "Recording in progress. Editing resumes when recording ends.";
         return (
-          <form
-            onSubmit={submit((f) =>
-              save({
-                ...base,
-                type: privateNote ? "notes" : "script",
-                before,
-                value: val(f, "value"),
-              }),
-            )}
-          >
-            <label>
-              {privateNote
+          <TextEditor
+            action={privateNote ? "notes" : "script"}
+            label={
+              privateNote
                 ? "Only visible to " + me + " during prep and recording"
-                : "Shared production script"}
-              <textarea
-                name="value"
-                rows={9}
-                defaultValue={before}
-                maxLength={10000}
-              />
-            </label>
-            <Btn type="submit" className="primary">
-              Save {privateNote ? "notes" : "script"}
-            </Btn>
-          </form>
+                : "Shared production script"
+            }
+            initial={privateNote ? m.note : d.script}
+            latest={
+              privateNote ? data.notes[d.id] || "" : (latest?.script ?? "")
+            }
+            blocked={blocked}
+            save={(action) => save({ ...base, ...action })}
+          />
         );
       }
       case "AI settings":
