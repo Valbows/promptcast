@@ -280,9 +280,8 @@ export async function prepareDiscovery(
             : newSegment(slot(segment.kind, segment.minutes, segment.lead));
           Object.assign(dest, topic);
           if (angle) {
-            dest.script = angle.plan
-              .map((p) => p.minutes + " min · " + p.label)
-              .join("\n");
+            // Keep proposed durations on the angle. The rundown can be rebalanced later.
+            dest.script = angle.plan.map((beat) => beat.label).join("\n");
             dest.evidence = angle.evidence.map((source) => ({
               ...source,
               id: crypto.randomUUID(),

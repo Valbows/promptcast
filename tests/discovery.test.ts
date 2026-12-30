@@ -134,6 +134,8 @@ test("two hosts vote independently, stale generation and duplicate fills cannot 
   assert.equal(s.title, pick.angles[1].title);
   assert.equal(s.url, pick.url);
   assert.equal(s.minutes, 8);
+  assert.equal(s.script, "Talk");
+  assert.equal(pick.angles[1].plan[0].minutes, 8);
   assert.equal(s.evidence[0].context, context(s));
   assert.equal(s.evidence[0].pinned, false);
   assert.notEqual(s.evidence[0].url, s.url);
