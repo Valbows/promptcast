@@ -641,6 +641,65 @@ dialog {
 dialog::backdrop {
   background: #15183060;
 }
+dialog:has(.discover) {
+  width: min(740px, 94vw);
+}
+.discover {
+  overflow-wrap: anywhere;
+}
+.discover summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-weight: 560;
+}
+.discover details[open] summary {
+  margin-bottom: 12px;
+}
+.source-grid,
+.video-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.video-row {
+  grid-template-columns: minmax(0, 32%) minmax(0, 1fr);
+}
+.video-row img {
+  width: 100%;
+  border-radius: 8px;
+}
+.discover-status:not(:empty),
+.choice {
+  position: sticky;
+  top: 0;
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 12px;
+  z-index: 2;
+}
+.discover-status:empty {
+  display: none;
+}
+.choice {
+  position: static;
+  width: 100%;
+}
+.treatment {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+@media (max-width: 540px) {
+  .source-grid,
+  .video-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .discover .item {
+    padding: 12px;
+  }
+  .discover .btn {
+    padding: 7px 9px;
+  }
+}
 dialog > div:first-child {
   margin-bottom: 18px;
 }

@@ -1,32 +1,29 @@
-import { NextRequest, NextResponse } from "next/server";
-import postgres from "postgres";
-import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
+import { NextRequest } from "next/server";
+import {
+  cookie,
+  hash,
+  identity,
+  sql,
+  token,
+  previewOnly,
+  respond,
+  failure,
+  discoveryEnabled,
+} from "../../../lib/session";
+import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { z } from "zod";
 import { initialShow, hosts, type Host, type Show } from "../../../lib/model";
 import { apply, conflict, RequestError } from "../../../lib/studio";
 import { research } from "../../../lib/research";
+import { prepareDiscovery } from "../../../lib/discovery";
+import { configured } from "../../../lib/channel";
 
 const derive = promisify(scrypt);
-const hash = (value: string) =>
-  createHash("sha256").update(value).digest("hex");
 const random = () => randomBytes(32).toString("hex");
-const sql = postgres(process.env.DATABASE_URL!, {
-  max: 5,
-  prepare: false,
-  idle_timeout: 20,
-});
-const cookie = "promptcast_session";
-const previewOnly = !process.env.DATABASE_URL;
 const inviteOnly =
   process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
 const failures = new Map<string, number[]>();
-const token = (req: NextRequest) => hash(req.cookies.get(cookie)?.value || "");
-async function identity(req: NextRequest): Promise<Host | null> {
-  const [session] =
-    await sql`update promptcast.sessions set seen=now() where token_hash=${token(req)} and expires>now() returning host`;
-  return session?.host ?? null;
-}
 async function online(): Promise<Host[]> {
   const active =
     await sql`select distinct host from promptcast.sessions where seen>now()-interval '15 seconds' and expires>now()`;
@@ -39,11 +36,6 @@ async function load() {
     [row] = await sql`select * from promptcast.studio`;
   }
   return { show: row.body as Show, revision: row.revision as number };
-}
-function respond(data: unknown) {
-  return NextResponse.json(data, {
-    headers: { "Cache-Control": "private, no-store" },
-  });
 }
 async function invite(me: Host) {
   const host = me === "Val" ? "Peter" : "Val";
@@ -114,22 +106,6 @@ async function login(data: unknown) {
   });
   return reply;
 }
-function failure(error: unknown) {
-  if (error instanceof RequestError)
-    return NextResponse.json(
-      { error: error.message },
-      { status: error.status },
-    );
-  if (error instanceof z.ZodError)
-    return NextResponse.json(
-      { error: "Check the fields, lengths and web addresses." },
-      { status: 400 },
-    );
-  return NextResponse.json(
-    { error: "Studio temporarily unavailable. Please retry." },
-    { status: 503 },
-  );
-}
 export async function GET(req: NextRequest) {
   try {
     const me = previewOnly ? null : await identity(req);
@@ -154,6 +130,16 @@ export async function GET(req: NextRequest) {
       await sql`select segment,body from promptcast.notes where host=${me}`;
     return respond({
       ...show,
+      picks:
+        discoveryEnabled && req.nextUrl.searchParams.has("discovery")
+          ? show.picks || []
+          : undefined,
+      discovery: discoveryEnabled
+        ? {
+            youtube: Boolean(process.env.YOUTUBE_API_KEY),
+            oauth: me === "Val" && configured(),
+          }
+        : undefined,
       revision,
       me,
       registered,
@@ -189,6 +175,18 @@ export async function POST(req: NextRequest) {
       const { show } = await load();
       return respond(await research(show, data));
     }
+    const discovery = data.type === "discovery" && discoveryEnabled;
+    const snapshot = discovery ? await load() : null;
+    const mutate = snapshot
+      ? await prepareDiscovery(
+          snapshot.show,
+          snapshot.revision,
+          data.action,
+          me,
+        )
+      : undefined;
+    if (mutate && (await identity(req)) !== me)
+      throw new RequestError("Sign in to continue.", 401);
     const active = await online();
     const id = await sql.begin(async (tx) => {
       const [row] = await tx`select * from promptcast.studio for update`;
@@ -211,7 +209,9 @@ export async function POST(req: NextRequest) {
         await tx`insert into promptcast.notes(host,segment,body) values(${me},${segment},${value}) on conflict(host,segment) do update set body=excluded.body`;
         return;
       }
-      const result = apply(show, data, me, active, row.revision);
+      const result = mutate
+        ? mutate(show, row.revision)
+        : apply(show, data, me, active, row.revision);
       await tx`update promptcast.studio set revision=revision+1,body=${JSON.stringify(show)}::text::jsonb`;
       return result;
     });

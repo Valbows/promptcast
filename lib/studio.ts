@@ -119,7 +119,7 @@ const actions = z.discriminatedUnion("type", [
     revision: z.number(),
   }),
 ]);
-export function conflict() {
+export function conflict(): never {
   throw new RequestError(
     "This changed on another device. Your draft is still here. Review the latest version before saving again.",
     409,

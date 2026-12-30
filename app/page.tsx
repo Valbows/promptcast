@@ -62,6 +62,7 @@ import {
 import { ImportChapters } from "./import";
 import { rememberReader, resumeReader } from "../lib/reader";
 import { LiveView } from "./live";
+import { Discover } from "./discover";
 
 const nav = [
   ["Episodes", Headphones],
@@ -99,6 +100,8 @@ function Studio() {
   const [eid, setEid] = useState("");
   const [sid, setSid] = useState("draft-2");
   const [modal, setModal] = useState<Popup>();
+  const discovering = useRef(false);
+  discovering.current = modal?.name === "Discover topics";
   const [error, warn] = useState("");
   const [busy, working] = useState(false);
   const [profile, chooseHost] = useState<Host>("Val");
@@ -113,10 +116,13 @@ function Studio() {
   async function refresh() {
     const id = ++sequence.current;
     try {
-      const res = await fetch("/api/studio", {
-        cache: "no-store",
-        signal: AbortSignal.timeout(7000),
-      });
+      const res = await fetch(
+        discovering.current ? "/api/studio?discovery=1" : "/api/studio",
+        {
+          cache: "no-store",
+          signal: AbortSignal.timeout(7000),
+        },
+      );
       if (!res.ok) throw Error();
       const snapshot: Snapshot = await res.json();
       if (id !== sequence.current) return;
@@ -137,6 +143,12 @@ function Studio() {
           snapshot.episodes.find((item) => item.live) ||
           snapshot.episodes[0];
         setEid(active.id);
+        if (snapshot.me === "Val" && location.search === "?channel=connected") {
+          history.replaceState(null, "", "/");
+          warn(
+            "System Prompt channel connected. Open Discover topics → My channel to check uploads.",
+          );
+        }
         setSid(active.id === "fine-tuning" ? "draft-2" : active.segments[0].id);
       }
       previous.current = snapshot.me;
@@ -259,6 +271,7 @@ function Studio() {
     });
   }
   function searchAI(discover: boolean) {
+    if (discover && data.discovery) return open("Discover topics");
     open(
       ready
         ? discover
@@ -586,6 +599,42 @@ function Studio() {
         );
       case "Discover topics":
       case "Research positions":
+        if (discover && data.discovery) {
+          const latest = latestEpisode.segments.find(
+            (item) => item.id === d.id,
+          );
+          if (!latest)
+            return (
+              <p>
+                The selected segment was removed. Reopen Discover on another
+                segment.
+              </p>
+            );
+          return (
+            <Discover
+              data={data}
+              episode={latestEpisode}
+              segment={latest}
+              keys={keys}
+              ready={ready}
+              settings={() => open("AI settings")}
+              refresh={refresh}
+              add={(topic) => open("Add segment", { topic })}
+              finish={(id) => {
+                close();
+                if (!id) {
+                  filter("");
+                  go("Topic library");
+                  return;
+                }
+                setEid(ep.id);
+                setSid(id);
+                go("planner");
+                selectTab("Research");
+              }}
+            />
+          );
+        }
         return (
           <div className="stack">
             <form
