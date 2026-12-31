@@ -38,7 +38,7 @@ export async function youtube(
   params: Record<string, string>,
   access?: string,
 ) {
-  const key = process.env.YOUTUBE_API_KEY;
+  const key = process.env.YOUTUBE_API_KEY?.trim();
   if (!access && !key)
     throw new RequestError(
       "The server needs a YouTube API key for public searches.",

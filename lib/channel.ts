@@ -9,13 +9,22 @@ import { sql, hash } from "./session";
 import { RequestError } from "./studio";
 import { videoUrl, youtube } from "./youtube";
 
+export function redirectUri() {
+  return process.env.GOOGLE_REDIRECT_URI?.trim() || "";
+}
+function channelId() {
+  return process.env.YOUTUBE_CHANNEL_ID?.trim() || "";
+}
+function tokenKey() {
+  return process.env.GOOGLE_TOKEN_KEY?.trim() || "";
+}
 export function configured() {
   return Boolean(
-    process.env.GOOGLE_CLIENT_ID &&
-    process.env.GOOGLE_CLIENT_SECRET &&
-    process.env.GOOGLE_REDIRECT_URI &&
-    /^UC[\w-]{22}$/.test(process.env.YOUTUBE_CHANNEL_ID || "") &&
-    /^[a-f0-9]{64}$/i.test(process.env.GOOGLE_TOKEN_KEY || ""),
+    process.env.GOOGLE_CLIENT_ID?.trim() &&
+    process.env.GOOGLE_CLIENT_SECRET?.trim() &&
+    redirectUri() &&
+    /^UC[\w-]{22}$/.test(channelId()) &&
+    /^[a-f0-9]{64}$/i.test(tokenKey()),
   );
 }
 function credentials() {
@@ -24,13 +33,13 @@ function credentials() {
       "Configure Google OAuth and the System Prompt channel ID on the server.",
     );
   return {
-    client_id: process.env.GOOGLE_CLIENT_ID!,
-    client_secret: process.env.GOOGLE_CLIENT_SECRET!,
+    client_id: process.env.GOOGLE_CLIENT_ID!.trim(),
+    client_secret: process.env.GOOGLE_CLIENT_SECRET!.trim(),
   };
 }
 function encryptionKey() {
   credentials();
-  return Buffer.from(process.env.GOOGLE_TOKEN_KEY!, "hex");
+  return Buffer.from(tokenKey(), "hex");
 }
 export function seal(refresh: string) {
   const iv = randomBytes(12);
@@ -62,7 +71,7 @@ export async function connect(session: string) {
       "https://accounts.google.com/o/oauth2/v2/auth?" +
       new URLSearchParams({
         client_id,
-        redirect_uri: process.env.GOOGLE_REDIRECT_URI!,
+        redirect_uri: redirectUri(),
         response_type: "code",
         scope: "https://www.googleapis.com/auth/youtube.readonly",
         access_type: "offline",
@@ -107,7 +116,7 @@ export async function channelFor(access: string) {
       }),
     )
     .parse(data.items);
-  const channel = channels.find((c) => c.id === process.env.YOUTUBE_CHANNEL_ID);
+  const channel = channels.find((c) => c.id === channelId());
   if (!channel)
     throw new RequestError(
       "Choose the configured System Prompt channel or its Brand Account.",
@@ -126,7 +135,7 @@ export async function callback(session: string, state: string, code: string) {
   const result = await exchange({
     code,
     grant_type: "authorization_code",
-    redirect_uri: process.env.GOOGLE_REDIRECT_URI!,
+    redirect_uri: redirectUri(),
   });
   const channel = await channelFor(result.access_token);
   if (!result.refresh_token)
@@ -155,7 +164,7 @@ export async function channel(page: string) {
   const [row] =
     await sql`select * from promptcast.youtube_connection where host='Val'`;
   if (!row?.encrypted_refresh) return null;
-  if (row.channel_id !== process.env.YOUTUBE_CHANNEL_ID)
+  if (row.channel_id !== channelId())
     throw new RequestError("Channel configuration changed. Disconnect first.");
   const result = await exchange(
     {

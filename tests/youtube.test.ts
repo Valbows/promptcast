@@ -13,7 +13,13 @@ test("YouTube searches require an explicit Promptcast request", async () => {
 });
 import assert from "node:assert/strict";
 import { videoId, searchYoutube, publicVideos } from "../lib/youtube";
-import { channelFor, seal, unseal } from "../lib/channel";
+import {
+  channelFor,
+  configured,
+  redirectUri,
+  seal,
+  unseal,
+} from "../lib/channel";
 
 const id = "D7xdbQ_SFpU";
 test("canonical public video IDs and safe hosts", () => {
@@ -117,4 +123,35 @@ test("channel tokens use randomized authenticated encryption", () => {
   const tampered = Buffer.from(value, "base64");
   tampered[20] ^= 1;
   assert.throws(() => unseal(tampered.toString("base64")));
+});
+
+test("pasted Google settings tolerate surrounding whitespace only", async (t) => {
+  const channelId = "UC" + "a".repeat(22);
+  const key = "ab".repeat(32);
+  Object.assign(process.env, {
+    GOOGLE_CLIENT_ID: " fixture ",
+    GOOGLE_CLIENT_SECRET: "fixture\n",
+    GOOGLE_REDIRECT_URI: " https://example.org/callback\r\n",
+    YOUTUBE_CHANNEL_ID: " " + channelId + "\n",
+    GOOGLE_TOKEN_KEY: "\t" + key + "\n",
+  });
+  assert.equal(configured(), true);
+  assert.equal(redirectUri(), "https://example.org/callback");
+  const encrypted = seal("example");
+  process.env.GOOGLE_TOKEN_KEY = key;
+  assert.equal(unseal(encrypted), "example");
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      items: [
+        {
+          id: channelId,
+          snippet: { title: "System Prompt" },
+          contentDetails: { relatedPlaylists: { uploads: "uploads" } },
+        },
+      ],
+    }),
+  );
+  assert.equal((await channelFor("fixture")).id, channelId);
+  process.env.GOOGLE_TOKEN_KEY = key.slice(0, 32) + " " + key.slice(32);
+  assert.equal(configured(), false);
 });
