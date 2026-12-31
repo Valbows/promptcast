@@ -99,7 +99,7 @@ function Review({
                   : "Generate angles for this segment’s timing or select a matching slot."}
               </p>
             )}
-            {!disabled && (
+            {!disabled && !episode.story && (
               <div className="group">
                 {emptySlot(segment) && (
                   <Btn className="primary" onClick={() => commit("fill")}>
@@ -474,7 +474,7 @@ export function Discover(props: Props) {
                   Shortlist
                 </Btn>
                 <Btn
-                  disabled={!!episode.live}
+                  disabled={!!episode.live || !!episode.story}
                   onClick={() =>
                     add({
                       title: r.title,

@@ -30,11 +30,11 @@ import {
   GripVertical,
 } from "lucide-react";
 import {
-  archive,
+  libraryTopics,
+  kinds,
   context,
   hosts,
   slotOf,
-  topicOf,
   balance,
   timing,
   minutes,
@@ -63,6 +63,7 @@ import { ImportChapters } from "./import";
 import { rememberReader, resumeReader } from "../lib/reader";
 import { LiveView } from "./live";
 import { Discover } from "./discover";
+import { StoryBuilder, StorySummary } from "./story";
 
 const nav = [
   ["Episodes", Headphones],
@@ -70,6 +71,7 @@ const nav = [
   ["Formats", SquareStack],
 ] as const;
 const tabs = [
+  ["Story", Sparkles],
   ["Host takes", Users],
   ["Research", Search],
   ["Script", FileText],
@@ -143,6 +145,7 @@ function Studio() {
           snapshot.episodes.find((item) => item.live) ||
           snapshot.episodes[0];
         setEid(active.id);
+        selectTab(active.story ? "Story" : "Host takes");
         if (snapshot.me === "Val" && location.search === "?channel=connected") {
           history.replaceState(null, "", "/");
           warn(
@@ -214,7 +217,7 @@ function Studio() {
   }
   function pick(seg: Segment) {
     setSid(seg.id);
-    selectTab("Host takes");
+    selectTab(seg.story ? "Story" : "Host takes");
     if (window.innerWidth < 800)
       detail.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -238,6 +241,12 @@ function Studio() {
       }
       await refresh();
       close();
+      if (action.type === "createStory" || action.type === "editStory") {
+        setEid(res.id);
+        if (action.type === "createStory") setSid("");
+        go("planner");
+        selectTab("Story");
+      }
       if (action.type === "import") filter("");
       if (action.type === "format") go("Formats");
       if (action.type === "create") {
@@ -283,7 +292,7 @@ function Studio() {
   function switchEpisode(item: Episode) {
     setEid(item.id);
     setSid(item.segments[0].id);
-    selectTab("Host takes");
+    selectTab(item.story ? "Story" : "Host takes");
     go("planner");
     close();
   }
@@ -296,6 +305,19 @@ function Studio() {
     if (!latestEpisode) return <p>This episode is no longer available.</p>;
     const discover = m.name === "Discover topics";
     switch (m.name) {
+      case "Build story episode":
+      case "Edit story":
+        return (
+          <StoryBuilder
+            data={data}
+            episode={ep}
+            segment={d}
+            topic={m.topic}
+            keys={keys}
+            configure={configure}
+            save={save}
+          />
+        );
       case "Import chapters":
         return <ImportChapters existing={data.imported || []} save={save} />;
       case "Host sign in": {
@@ -562,7 +584,7 @@ function Studio() {
             <p>
               {data.ai
                 ? "Server keys are connected. "
-                : "Add both keys to run topic discovery and fact checks. "}
+                : "Story drafts use OpenAI. Add Perplexity for source search. Discovery and fact checks use both. "}
               Personal keys stay in this tab’s memory until refresh or sign-out.
               The server uses them only for your requests.
             </p>
@@ -682,7 +704,9 @@ function Studio() {
                 {context(s) !== r.context && (
                   <strong>Earlier version · Review before use</strong>
                 )}
-                {discover ? (
+                {discover && ep.story ? (
+                  <p>Choose a regular rundown to add a discovered topic.</p>
+                ) : discover ? (
                   <Btn
                     onClick={() =>
                       open("Add segment", {
@@ -778,15 +802,7 @@ function Studio() {
   }
 
   const locked = !!e.live;
-  const topics = [
-    ...(data.imported || []),
-    ...data.episodes.flatMap((ep) =>
-      ep.segments
-        .filter((seg) => seg.title !== seg.kind)
-        .map((seg) => ({ ...topicOf(seg), origin: ep.title })),
-    ),
-    ...archive,
-  ];
+  const topics = libraryTopics(data);
   const episodeNavigation = (
     <Btn className="plain" onClick={() => go("Episodes")}>
       <ArrowLeft />
@@ -883,7 +899,7 @@ function Studio() {
               <Btn
                 className="icon"
                 aria-label="Edit episode"
-                onClick={() => open("Edit episode")}
+                onClick={() => open(e.story ? "Edit story" : "Edit episode")}
               >
                 <Pencil />
               </Btn>
@@ -932,7 +948,15 @@ function Studio() {
               <button
                 className={diff ? "over" : "muted"}
                 disabled={locked}
-                onClick={() => open(diff ? "Rebalance timing" : "Edit episode")}
+                onClick={() =>
+                  open(
+                    e.story
+                      ? "Edit story"
+                      : diff
+                        ? "Rebalance timing"
+                        : "Edit episode",
+                  )
+                }
               >
                 {total} / {e.target} min{" "}
                 {diff ? " · " + (diff > 0 ? "+" : "") + diff : ""}
@@ -942,17 +966,7 @@ function Studio() {
               {e.segments.map((x) => (
                 <button
                   key={x.id}
-                  className={
-                    "c" +
-                    [
-                      "Intro",
-                      "Hot topics",
-                      "Deep dive",
-                      "Discussion",
-                      "Practical",
-                      "Outro",
-                    ].indexOf(x.kind)
-                  }
+                  className={"c" + kinds.indexOf(x.kind)}
                   style={{ flex: x.minutes }}
                   aria-label={x.title + " " + x.minutes + " minutes"}
                   title={x.title + " · " + x.minutes + " min"}
@@ -966,7 +980,7 @@ function Studio() {
               <div
                 key={x.id}
                 className={"seg " + (x.id === s.id ? "chosen" : "")}
-                draggable={!!me && !locked}
+                draggable={!!me && !locked && !e.story}
                 onDragStart={() => (drag.current = x.id)}
                 onDragOver={(ev) => ev.preventDefault()}
                 onDrop={(ev) => {
@@ -974,7 +988,7 @@ function Studio() {
                   const from = e.segments.findIndex(
                     (z) => z.id === drag.current,
                   );
-                  if (from >= 0 && from !== i && !locked)
+                  if (from >= 0 && from !== i && !locked && !e.story)
                     save({
                       episode: e.id,
                       segment: drag.current,
@@ -985,7 +999,7 @@ function Studio() {
                   drag.current = "";
                 }}
               >
-                <GripVertical className="grip" size={15} />
+                {!e.story && <GripVertical className="grip" size={15} />}
                 <button className="seginner" onClick={() => pick(x)}>
                   <Kind kind={x.kind} />
                   <span className="segtext">
@@ -1005,7 +1019,9 @@ function Studio() {
                   title="Segment options"
                   aria-label={"Edit " + x.title}
                   disabled={locked}
-                  onClick={() => open("Edit segment", { s: x })}
+                  onClick={() =>
+                    open(e.story ? "Edit story" : "Edit segment", { s: x })
+                  }
                 >
                   <MoreHorizontal size={16} />
                 </button>
@@ -1014,10 +1030,17 @@ function Studio() {
           </div>
           {!locked && (
             <div className="pad stack">
-              <Btn className="dashed" onClick={() => open("Add segment")}>
-                <Plus />
-                Add segment
-              </Btn>
+              {e.story ? (
+                <Btn onClick={() => open("Edit story")}>
+                  <Pencil />
+                  Edit story
+                </Btn>
+              ) : (
+                <Btn className="dashed" onClick={() => open("Add segment")}>
+                  <Plus />
+                  Add segment
+                </Btn>
+              )}
               <div className="between smallactions">
                 <button onClick={() => searchAI(true)}>
                   <Sparkles />
@@ -1038,14 +1061,17 @@ function Studio() {
                 <div className="group">
                   <span className="type">{s.kind}</span>
                   <span className="muted">
-                    {s.minutes} min · {s.lead} leads
+                    {s.minutes} min ·{" "}
+                    {s.lead === "Both" ? "Both lead" : s.lead + " leads"}
                   </span>
                 </div>
                 {!locked && (
                   <Btn
                     className="icon"
                     title="Edit segment"
-                    onClick={() => open("Edit segment")}
+                    onClick={() =>
+                      open(e.story ? "Edit story" : "Edit segment")
+                    }
                   >
                     <Pencil />
                   </Btn>
@@ -1066,23 +1092,39 @@ function Studio() {
               {s.url && (
                 <LinkOut href={s.url}>{s.origin || "Original source"}</LinkOut>
               )}
+              {!locked &&
+                !e.story &&
+                (s.title !== s.kind || s.cue || s.url) && (
+                  <Btn
+                    className="story-start"
+                    onClick={() => open("Build story episode")}
+                  >
+                    <Sparkles />
+                    Build story episode
+                  </Btn>
+                )}
             </div>
             <div className="tabs">
-              {tabs.map(([label, Icon]) => (
-                <button
-                  key={label}
-                  className={tab === label ? "current" : ""}
-                  onClick={() => selectTab(label)}
-                >
-                  <Icon />
-                  {label}
-                  {label === "Research" && s.evidence.length > 0 && (
-                    <small>{s.evidence.length}</small>
-                  )}
-                </button>
-              ))}
+              {tabs
+                .filter(([label]) => label !== "Story" || e.story)
+                .map(([label, Icon]) => (
+                  <button
+                    key={label}
+                    className={tab === label ? "current" : ""}
+                    onClick={() => selectTab(label)}
+                  >
+                    <Icon />
+                    {label}
+                    {label === "Research" && s.evidence.length > 0 && (
+                      <small>{s.evidence.length}</small>
+                    )}
+                  </button>
+                ))}
             </div>
             <div className="pad stack">
+              {tab === "Story" && s.story && (
+                <StorySummary episode={e} segment={s} />
+              )}
               {tab === "Host takes" &&
                 hosts.map((h) => {
                   const t = s.takes[h];
@@ -1258,7 +1300,13 @@ function Studio() {
       </div>
       <div className="stack">
         <p>
-          Add a topic to <strong>{e.title}</strong> with fresh host takes.
+          {e.story ? (
+            "Choose a topic to build a separate story episode."
+          ) : (
+            <>
+              Add a topic to <strong>{e.title}</strong> with fresh host takes.
+            </>
+          )}
         </p>
         <input
           placeholder="Search topics or episodes"
@@ -1277,13 +1325,24 @@ function Studio() {
               <h3>{t.title}</h3>
               <p>{t.cue}</p>
             </div>
-            <Btn
-              disabled={locked}
-              onClick={() => open("Add segment", { topic: t })}
-            >
-              <Plus />
-              Use topic
-            </Btn>
+            <div className="group">
+              <Btn
+                disabled={locked}
+                onClick={() => open("Build story episode", { topic: t })}
+              >
+                <Sparkles />
+                Build story episode
+              </Btn>
+              {!e.story && (
+                <Btn
+                  disabled={locked}
+                  onClick={() => open("Add segment", { topic: t })}
+                >
+                  <Plus />
+                  Use topic
+                </Btn>
+              )}
+            </div>
           </div>
         ))}
         {locked && <p>Choose a draft episode to add topics.</p>}

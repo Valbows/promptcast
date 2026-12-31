@@ -1,10 +1,15 @@
 import { parseChapters } from "./chapters";
+import { isDeepStrictEqual } from "node:util";
 import { details, takeKey, timing } from "./model";
 import { z } from "zod";
+import { draftSchema, roles, storyLead, type Draft } from "./story";
 import {
   balance,
   context,
   hosts,
+  leads,
+  libraryTopics,
+  type Episode,
   minutes,
   newSegment,
   topicOf,
@@ -27,7 +32,7 @@ const url = z.union([z.literal(""), z.url({ protocol: /^https?$/ }).max(4000)]);
 const duration = z.number().int().min(1).max(600);
 const slot = z.object({
   kind: label,
-  lead: z.enum(hosts),
+  lead: z.enum(leads),
   minutes: duration,
   locked: z.boolean(),
 });
@@ -39,6 +44,19 @@ const topic = z.object({
 });
 const item = { episode: id, segment: id };
 const actions = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("createStory"),
+    id: z.uuid(),
+    episode: id,
+    segment: id.optional(),
+    draft: draftSchema,
+  }),
+  z.object({
+    type: z.literal("editStory"),
+    episode: id,
+    version: id,
+    draft: draftSchema,
+  }),
   z.object({
     type: z.literal("import"),
     title: label,
@@ -125,6 +143,33 @@ export function conflict(): never {
     409,
   );
 }
+function writeStory(e: Episode, d: Draft) {
+  const { brief, opening, debate } = d;
+  const prior = e.story?.debate;
+  const changedDebate =
+    prior &&
+    (prior.claim !== debate.claim ||
+      !isDeepStrictEqual(prior.sideA, debate.sideA) ||
+      !isDeepStrictEqual(prior.sideB, debate.sideB));
+  e.story = { brief, opening, debate, version: crypto.randomUUID() };
+  e.target = d.runtime;
+  e.title = d.title;
+  e.complete = false;
+  e.segments = d.segments.map(({ minutes, locked, cue, ...story }, i) => {
+    const kind = roles[i];
+    const slot = { minutes, locked, kind, lead: storyLead(opening, i) };
+    const segment = e.segments[i] ?? newSegment(slot);
+    if (
+      changedDebate ||
+      segment.cue !== cue ||
+      !isDeepStrictEqual(segment.story, story)
+    ) {
+      segment.evidenceVersion = crypto.randomUUID();
+      for (const evidence of segment.evidence) evidence.pinned = false;
+    }
+    return { ...segment, ...slot, title: kind, cue, story };
+  });
+}
 export function apply(
   show: Show,
   input: unknown,
@@ -134,6 +179,40 @@ export function apply(
   now = Date.now(),
 ) {
   const a = actions.parse(input);
+  if (a.type === "createStory") {
+    const existing = show.episodes.find((e) => e.id === a.id);
+    if (existing) {
+      if (!existing.story) return conflict();
+      return existing.id;
+    }
+    const parent = show.episodes.find((e) => e.id === a.episode);
+    if (!parent || parent.live) return conflict();
+    const topics = a.segment
+      ? parent.segments.filter(
+          (s) =>
+            s.id === a.segment &&
+            !s.story &&
+            (s.title !== s.kind || s.cue || s.url),
+        )
+      : libraryTopics(show);
+    const { topic, question, link } = a.draft.brief;
+    if (
+      !topics.some(
+        (t) => t.title.trim() === topic && t.cue === question && t.url === link,
+      )
+    )
+      return conflict();
+    const episode: Episode = {
+      id: a.id,
+      title: a.draft.title,
+      target: a.draft.runtime,
+      complete: false,
+      segments: [],
+    };
+    writeStory(episode, a.draft);
+    show.episodes.unshift(episode);
+    return episode.id;
+  }
   if (a.type === "import") {
     const { topics, errors } = parseChapters(
       a.title,
@@ -220,6 +299,22 @@ export function apply(
     return;
   }
   if (e.live) throw new RequestError("This script is locked during recording.");
+  if (a.type === "editStory") {
+    if (
+      e.story?.version !== a.version ||
+      !isDeepStrictEqual(e.story.brief, a.draft.brief)
+    )
+      return conflict();
+    writeStory(e, a.draft);
+    return e.id;
+  }
+  if (
+    e.story &&
+    ["episode", "edit", "add", "remove", "balance", "move"].includes(a.type)
+  )
+    throw new RequestError(
+      "Use Edit story to change this seven-segment draft.",
+    );
   e.complete = false;
   if (a.type === "episode") {
     if (a.before !== JSON.stringify([e.title, e.target])) conflict();

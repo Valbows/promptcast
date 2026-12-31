@@ -1,9 +1,12 @@
+import type { StoryInfo, StoryNotes } from "./story";
+
 export const hosts = ["Val", "Peter"] as const;
+export const leads = [...hosts, "Both"] as const;
 export type Host = (typeof hosts)[number];
 export type Slot = {
   kind: string;
   minutes: number;
-  lead: Host;
+  lead: (typeof leads)[number];
   locked: boolean;
 };
 export type Format = {
@@ -36,6 +39,8 @@ export type Segment = Slot &
     script: string;
     takes: Partial<Record<Host, Take>>;
     evidence: Evidence[];
+    story?: StoryNotes;
+    evidenceVersion?: string;
   };
 export type Live = {
   recording?: string;
@@ -50,6 +55,7 @@ export type Episode = {
   title: string;
   target: number;
   segments: Segment[];
+  story?: StoryInfo;
   live?: Live;
   complete: boolean;
 };
@@ -105,9 +111,15 @@ export const kinds = [
   "Discussion",
   "Practical",
   "Outro",
+  "Cold open",
+  "The question",
+  "Opening positions",
+  "Reality test",
+  "Hardest challenge",
+  "Verdict",
 ];
 export const positions = ["In favor", "Skeptical", "It depends", "Exploring"];
-export const minutes = (slots: Slot[]) =>
+export const minutes = (slots: Pick<Slot, "minutes">[]) =>
   slots.reduce((sum, s) => sum + s.minutes, 0);
 export function clock(seconds: number) {
   const n = Math.abs(Math.floor(seconds));
@@ -122,6 +134,7 @@ export function context(s: Segment) {
   return JSON.stringify([
     s.title,
     s.cue,
+    ...(s.evidenceVersion ? [s.evidenceVersion] : []),
     ...hosts.map((h) => [s.takes[h]?.position, s.takes[h]?.summary]),
   ]);
 }
@@ -175,7 +188,7 @@ export function newSegment(slot: Slot, topic?: Topic): Segment {
 export const slot = (
   kind: string,
   minutes: number,
-  lead: Host = "Val",
+  lead: Slot["lead"] = "Val",
   locked = false,
 ): Slot => ({ kind, minutes, lead, locked });
 const slots = [
@@ -276,6 +289,26 @@ export const archive: Topic[] = [
     url: "https://www.youtube.com/watch?v=D7xdbQ_SFpU&t=" + start + "s",
   })),
 ];
+export function libraryTopics(show: Show): Topic[] {
+  return [
+    ...(show.imported || []),
+    ...show.episodes.flatMap((episode) =>
+      episode.story
+        ? [
+            {
+              title: episode.story.brief.topic,
+              cue: episode.story.debate.claim,
+              url: episode.story.brief.link,
+              origin: episode.title,
+            },
+          ]
+        : episode.segments
+            .filter((seg) => seg.title !== seg.kind || seg.cue || seg.url)
+            .map((seg) => ({ ...topicOf(seg), origin: episode.title })),
+    ),
+    ...archive,
+  ];
+}
 export function initialShow(): Show {
   return {
     formats: starterFormats,

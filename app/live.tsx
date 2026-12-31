@@ -78,7 +78,8 @@ export function LiveView({
         <div className="between">
           <small>
             {browse === null ? "ON AIR" : "BROWSING"} · {i + 1} /{" "}
-            {e.segments.length} · {s.lead} leads
+            {e.segments.length} ·{" "}
+            {s.lead === "Both" ? "Both lead" : s.lead + " leads"}
           </small>
           <b className={left < 0 ? "over time" : "time"}>
             {l.started ? "" : "Paused · "}
@@ -86,7 +87,32 @@ export function LiveView({
           </b>
         </div>
         <h1>{s.title}</h1>
+        {e.story && (
+          <p>
+            <b>Debate</b> · {e.story.debate.claim}
+          </p>
+        )}
         <p>{s.cue}</p>
+        {s.story && (
+          <ul>
+            {s.story.points.map((p, i) => (
+              <li key={i}>{p}</li>
+            ))}
+          </ul>
+        )}
+        {s.story && (
+          <details>
+            <summary>Host prep and source needs</summary>
+            {hosts.map((h) => (
+              <p key={h}>
+                <b>{h}</b> · {s.story![h]}
+              </p>
+            ))}
+            {s.story.needs.map((need, i) => (
+              <p key={i}>[FIND SOURCE: {need}]</p>
+            ))}
+          </details>
+        )}
         <p className="preserve">{s.script}</p>
         {hosts.map(
           (h) =>
@@ -112,6 +138,11 @@ export function LiveView({
             <b>My notes</b>
             <br />
             {state.notes[s.id]}
+          </p>
+        )}
+        {s.story?.handoff && (
+          <p>
+            <b>Handoff</b> · {s.story.handoff}
           </p>
         )}
         {next && (

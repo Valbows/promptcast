@@ -160,7 +160,11 @@ function history(show: Show, e: Episode) {
   }
   return Array.from(previous);
 }
-async function searchWeb(searchKey: string, queries: string[], recent = false) {
+export async function searchWeb(
+  searchKey: string,
+  queries: string[],
+  recent = false,
+) {
   const search = await post("https://api.perplexity.ai/search", searchKey, {
     query: queries,
     max_results: 8,
@@ -180,7 +184,7 @@ async function searchWeb(searchKey: string, queries: string[], recent = false) {
     throw new RequestError("No sources found. Try another search.");
   return sources;
 }
-async function generate(
+export async function generate(
   openAIKey: string,
   schema: unknown,
   instructions: string,
@@ -204,6 +208,11 @@ async function generate(
       },
     },
   );
+  if (response.status && response.status !== "completed")
+    throw new RequestError(
+      "The model response was incomplete. Retry generation.",
+      502,
+    );
   const output = response.output
     ?.find((o: { type: string }) => o.type === "message")
     ?.content?.find((o: { type: string }) => o.type === "output_text")?.text;

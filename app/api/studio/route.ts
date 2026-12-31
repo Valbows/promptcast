@@ -16,6 +16,7 @@ import { z } from "zod";
 import { initialShow, hosts, type Host, type Show } from "../../../lib/model";
 import { apply, conflict, RequestError } from "../../../lib/studio";
 import { research } from "../../../lib/research";
+import { storyResearch } from "../../../lib/story-research";
 import { prepareDiscovery } from "../../../lib/discovery";
 import { configured } from "../../../lib/channel";
 
@@ -174,6 +175,8 @@ export async function POST(req: NextRequest) {
       res.cookies.delete(cookie);
       return res;
     }
+    if (data.type === "storyResearch")
+      return respond(await storyResearch(data));
     if (data.type === "discover" || data.type === "research") {
       const { show } = await load();
       return respond(await research(show, data));

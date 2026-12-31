@@ -37,6 +37,13 @@ export default function Privacy() {
         question, timing, previous topic titles and web sources to OpenAI.
         Private notes and channel credentials stay out of these requests.
       </p>
+      <p>
+        Story search sends your search text to Perplexity. OpenAI receives the
+        topic, question, audience insight you enter, supplied positions, related
+        coverage and selected excerpts. Drafting and revisions also use the
+        debate, timing, relevant prompts and edit request. Both hosts can see
+        the brief, links and outline once you save a story.
+      </p>
       <a href="/">Return to Promptcast</a>
     </main>
   );
