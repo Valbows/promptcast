@@ -358,6 +358,13 @@ export function StoryBuilder({
     container.current?.closest("dialog")?.scrollTo(0, 0);
   }, [step]);
   const back = () => {
+    if (
+      draft &&
+      !window.confirm(
+        "Discard this outline and its edits? Choosing a claim will generate a new outline.",
+      )
+    )
+      return;
     warn("");
     if (draft) setDraft(undefined);
     else setChoices(undefined);
