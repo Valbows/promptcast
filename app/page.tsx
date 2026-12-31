@@ -704,7 +704,9 @@ function Studio() {
                 {context(s) !== r.context && (
                   <strong>Earlier version · Review before use</strong>
                 )}
-                {discover ? (
+                {discover && ep.story ? (
+                  <p>Choose a regular rundown to add a discovered topic.</p>
+                ) : discover ? (
                   <Btn
                     onClick={() =>
                       open("Add segment", {
