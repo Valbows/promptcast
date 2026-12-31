@@ -96,7 +96,10 @@ type Props = {
 function text(value: unknown): string {
   if (Array.isArray(value)) return value.map(text).join("\n");
   if (typeof value === "object" && value)
-    return Object.values(value).map(text).join(" · ");
+    return Object.entries(value)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, field]) => name + " · " + text(field))
+      .join("\n");
   return String(value);
 }
 function compare(before: Draft, after: Draft) {
