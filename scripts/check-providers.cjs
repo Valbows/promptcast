@@ -25,11 +25,54 @@ async function check(name, run) {
     console.log("CHECK", name, await run());
   } catch (error) {
     const status = error.message?.match(/returned (\d{3})\./)?.[1];
+    console.log(
+      "REVIEW",
+      error.stack.match(/(?:story-)?research\.ts:\d+/g)?.join(","),
+    );
     console.log("CHECK", name, "failed", status || error.status || "unknown");
   }
 }
 
 async function main() {
+  if (process.argv.includes("--outline")) {
+    const original = globalThis.fetch;
+    globalThis.fetch = async (...args) => {
+      const response = await original(...args);
+      const data = await response.clone().json();
+      const message = data.output?.find((item) => item.type === "message");
+      const output = message?.content.find(
+        (c) => c.type === "output_text",
+      )?.text;
+      if (output) {
+        const { parts } = JSON.parse(output);
+        for (const part of parts || []) {
+          const handoff = !part.handoff
+            ? "empty"
+            : /^(But|So) /.test(part.handoff)
+              ? "valid"
+              : /^(But|So),/.test(part.handoff)
+                ? "comma"
+                : "other";
+          console.log(
+            "PART",
+            handoff,
+            part.citations.length,
+            part.points.length,
+          );
+        }
+      }
+      return response;
+    };
+    return check("openai", async () => {
+      const { choices } = await storyResearch({ ...setup, step: "debate" });
+      const result = await storyResearch({
+        ...setup,
+        step: "outline",
+        debate: choices[0].debate,
+      });
+      return result.segments.length;
+    });
+  }
   console.log(
     "CHECK",
     "oauth",
