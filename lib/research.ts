@@ -37,7 +37,7 @@ async function post(url: string, key: string, body: unknown) {
       method: "POST",
       signal: AbortSignal.timeout(30000),
       headers: {
-        Authorization: "Bearer " + key,
+        Authorization: "Bearer " + key.trim(),
         "Content-Type": "application/json",
       },
       body: JSON.stringify(body),

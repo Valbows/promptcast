@@ -136,7 +136,7 @@ export async function GET(req: NextRequest) {
           : undefined,
       discovery: discoveryEnabled
         ? {
-            youtube: Boolean(process.env.YOUTUBE_API_KEY),
+            youtube: Boolean(process.env.YOUTUBE_API_KEY?.trim()),
             oauth: me === "Val" && configured(),
           }
         : undefined,
@@ -147,7 +147,10 @@ export async function GET(req: NextRequest) {
       notes: Object.fromEntries(notes.map((n) => [n.segment, n.body])),
       online: await online(),
       now: Date.now(),
-      ai: Boolean(process.env.OPENAI_API_KEY && process.env.PERPLEXITY_API_KEY),
+      ai: Boolean(
+        process.env.OPENAI_API_KEY?.trim() &&
+        process.env.PERPLEXITY_API_KEY?.trim(),
+      ),
     });
   } catch (error) {
     return failure(error);

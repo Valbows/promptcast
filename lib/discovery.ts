@@ -151,7 +151,8 @@ export async function prepareDiscovery(
     case "videos": {
       const ids = [...new Set(a.links.map(videoId))];
       const verify =
-        Boolean(process.env.YOUTUBE_API_KEY) && a.source !== "Manual link";
+        Boolean(process.env.YOUTUBE_API_KEY?.trim()) &&
+        a.source !== "Manual link";
       if (!verify && a.source === "YouTube search")
         throw new RequestError("Use a manual link.");
       if (verify && (await publicVideos(ids)).length !== ids.length)

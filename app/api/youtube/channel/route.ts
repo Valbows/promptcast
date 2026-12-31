@@ -6,6 +6,7 @@ import {
   connect,
   disconnect,
   callback,
+  redirectUri,
 } from "../../../../lib/channel";
 export async function POST(req: NextRequest) {
   try {
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest) {
       params.get("code") || "",
     );
     return NextResponse.redirect(
-      new URL("/?channel=connected", process.env.GOOGLE_REDIRECT_URI),
+      new URL("/?channel=connected", redirectUri()),
       { headers: { "Referrer-Policy": "no-referrer" } },
     );
   } catch (e) {
