@@ -133,6 +133,17 @@ test("create once from the library, keep the original and guard stale source top
   assert.equal(apply(show, action, "Peter", [], 1), action.id);
 });
 
+test("saving an imported topic normalizes whitespace on both sides", () => {
+  const { show, create } = fixture();
+  show.imported = [{ title: "A new topic ", cue: "", url: "" }];
+  Object.assign(create.draft.brief, {
+    topic: "A new topic ",
+    question: "",
+    link: "",
+  });
+  assert.equal(apply(show, create, "Val", [], 0), create.id);
+});
+
 test("reject invalid transitions, missing follow-ups, fabricated citations and totals before any write", () => {
   const { show, create } = fixture();
   const invalid: ((d: Draft) => void)[] = [

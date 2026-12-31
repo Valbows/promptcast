@@ -193,7 +193,7 @@ export function apply(
     const { topic, question, link } = a.draft.brief;
     if (
       !topics.some(
-        (t) => t.title === topic && t.cue === question && t.url === link,
+        (t) => t.title.trim() === topic && t.cue === question && t.url === link,
       )
     )
       return conflict();
