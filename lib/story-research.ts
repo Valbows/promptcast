@@ -42,9 +42,15 @@ const framing = z
   .extend({ title: z.string().trim().min(1).max(180) });
 const proposals = z.object({ choices: z.array(framing).length(3) });
 const beat = z.object({
-  name: z.enum(roles).exclude(["Outro"]),
+  name: z.enum(roles).exclude(["Verdict", "Outro"]),
   ...contentSchema.shape,
   handoff: contentSchema.shape.handoff.regex(handoffPattern),
+});
+const question = z.string().trim().max(600).regex(/^\S[^\r\n]*\?$/);
+const verdict = beat.extend({
+  name: z.literal("Verdict"),
+  cue: question,
+  points: z.array(question).min(2).max(4),
 });
 const outro = z.object({
   name: z.literal("Outro"),
@@ -52,7 +58,7 @@ const outro = z.object({
   handoff: z.literal(""),
 });
 const outline = z.object({
-  parts: z.array(z.union([beat, outro])).length(7),
+  parts: z.array(z.union([beat, verdict, outro])).length(7),
 });
 const correction = z.object({
   minutes: z.number().int().min(1).max(600).nullable(),
@@ -228,7 +234,6 @@ If past coverage is supplied, name the related episode and state the fresh angle
     });
     const segments = parts.map(({ name, ...part }, i) => {
       if (name !== roles[i]) return invalid();
-      if (name === "Verdict") checkVerdict([part.cue, ...part.points]);
       checkFacts(
         [part.cue, ...part.points, part.Peter, part.Val, part.handoff],
         a.brief,
