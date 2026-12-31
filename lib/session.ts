@@ -6,13 +6,16 @@ import type { Host } from "./model";
 import { RequestError } from "./studio";
 export const hash = (value: string) =>
   createHash("sha256").update(value).digest("hex");
-export const sql = postgres(process.env.DATABASE_URL!, {
+const databaseUrl = process.env.DATABASE_URL?.trim();
+const ca = process.env.SUPABASE_CA_CERT;
+export const sql = postgres(databaseUrl!, {
+  ...(ca && { ssl: { ca, rejectUnauthorized: true } }),
   max: 5,
   prepare: false,
   idle_timeout: 20,
 });
 export const cookie = "promptcast_session";
-export const previewOnly = !process.env.DATABASE_URL;
+export const previewOnly = !databaseUrl;
 export const token = (req: NextRequest) =>
   hash(req.cookies.get(cookie)?.value || "");
 export async function identity(req: NextRequest): Promise<Host | null> {
