@@ -46,6 +46,10 @@ async function main() {
       if (output) {
         const { parts } = JSON.parse(output);
         for (const part of parts || []) {
+          const parsed = require("../lib/story").contentSchema.safeParse(part);
+          for (const issue of parsed.error?.issues || []) {
+            console.log("FIELD", issue.path.join("."), issue.code);
+          }
           const handoff = !part.handoff
             ? "empty"
             : /^(But|So) /.test(part.handoff)
