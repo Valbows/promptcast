@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import {
   balance,
   emptySlot,
-  hosts,
+  leads,
   kinds,
   minutes,
   slot,
@@ -66,9 +66,11 @@ function SlotFields({
         Lead
         <select
           value={item.lead}
-          onChange={(e) => update({ ...item, lead: e.target.value as Host })}
+          onChange={(e) =>
+            update({ ...item, lead: e.target.value as Slot["lead"] })
+          }
         >
-          {hosts.map((h) => (
+          {leads.map((h) => (
             <option key={h}>{h}</option>
           ))}
         </select>

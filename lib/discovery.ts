@@ -266,6 +266,10 @@ export async function prepareDiscovery(
           current.imported = [topic, ...(current.imported || [])];
         } else {
           const { episode, segment } = destination(current, a, latest);
+          if (episode.story)
+            throw new RequestError(
+              "Save this topic to the library or select a different episode.",
+            );
           if (
             angle &&
             (segment.minutes !== pick.minutes || segment.kind !== pick.kind)

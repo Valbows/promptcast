@@ -410,25 +410,34 @@ dialog {
   border-radius: 2px;
   min-width: 2px;
 }
+.c6,
 .c0 {
   --hue: #477dda;
   --wash: #eaf2ff;
 }
+.c7,
 .c1 {
   --hue: #e88839;
   --wash: #fff2e5;
 }
+.c8,
 .c2 {
   --hue: #7456e7;
   --wash: #ede8ff;
 }
+.c9,
 .c3 {
   --hue: #14a997;
   --wash: #e0f7f2;
 }
+.c10,
 .c4 {
   --hue: #d75993;
   --wash: #fce8f2;
+}
+.c11 {
+  --hue: #4985a6;
+  --wash: #e7f2f9;
 }
 .c5 {
   --hue: #647895;
@@ -646,6 +655,50 @@ dialog:has(.discover) {
 }
 .discover {
   overflow-wrap: anywhere;
+}
+.story-start.btn {
+  margin-top: 12px;
+  color: var(--accent);
+  background: var(--soft);
+}
+.story summary,
+.story-summary summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.story-debate .item p + p,
+.story-summary details > * + * {
+  margin-top: 8px;
+}
+.story-summary ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.story .item,
+.story .stack {
+  min-width: 0;
+}
+.story .discover-status[role="alert"] {
+  color: var(--danger);
+}
+.tabs:has(button:nth-child(4)) {
+  gap: 12px;
+  justify-content: space-between;
+  padding-inline: 14px;
+}
+@media (max-width: 1000px) {
+  .tabs:has(button:nth-child(4)) svg {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  .tabs:has(button:nth-child(4)) {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .tabs:has(button:nth-child(4)) button {
+    font-size: 12px;
+  }
 }
 .discover summary {
   color: var(--accent);

@@ -44,6 +44,12 @@ Use Formats to save a reusable schedule, or save one from a rundown. Reorder seg
 
 Set OPENAI_API_KEY and PERPLEXITY_API_KEY on the server or enter both through AI settings for the current tab. Discovery uses the selected slot. Research sends the topic and shared perspectives to Perplexity Search and OpenAI Responses for sourced suggestions. Review excerpts against the original before pinning. The automated provider test uses fixtures.
 
+## Story episodes
+
+Select **Build story episode** on a topic in the planner or library. Enter a YouTube Studio audience insight, runtime (7–600 minutes) and opener. Optional Perplexity searches use the displayed query. OpenAI uses the topic, question, insight, supplied positions, related coverage and selected excerpts. Choose a debate and check the seven questions, prep, handoffs and missing sources before creating the separate shared draft. Verify factual support and balance against the originals. Private notes stay out of generation.
+
+Use **Edit story** to revise a segment with its adjacent transitions or edit the outline directly. Entering minutes fixes that duration during rebalancing. Review the changes and save to share them. The live reader uses the story prompts alongside the script. Both hosts can lead a segment while one controls the timer.
+
 ## Discover topics
 
 Select a timed segment and open **Discover topics**. Google Trends filters the regional Trending now RSS feed by editable terms. Studio links accept up to ten public video URLs with a shared question. Hosts label outliers and confirm Shorts themselves. Manual links are marked unverified. Web leads and angle generation use both AI services. Generation sends your question to Perplexity and passes the question, research excerpts, previous titles and slot timing to OpenAI. Pick an angle to fill a blank slot or append a segment with unpinned evidence. Saving to the library copies the topic and inspiration link. Set DISCOVERY_ENABLED=false to restore the previous web search.
