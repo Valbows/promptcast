@@ -6,6 +6,7 @@ import {
   contentSchema,
   debateSchema,
   draftSchema,
+  handoffPattern,
   roles,
   setupSchema,
   sourceSchema,
@@ -40,8 +41,18 @@ const framing = z
   .omit({ alternatives: true })
   .extend({ title: z.string().trim().min(1).max(180) });
 const proposals = z.object({ choices: z.array(framing).length(3) });
+const beat = z.object({
+  name: z.enum(roles).exclude(["Outro"]),
+  ...contentSchema.shape,
+  handoff: contentSchema.shape.handoff.regex(handoffPattern),
+});
+const outro = z.object({
+  name: z.literal("Outro"),
+  ...contentSchema.shape,
+  handoff: z.literal(""),
+});
 const outline = z.object({
-  parts: z.array(contentSchema.extend({ name: z.enum(roles) })).length(7),
+  parts: z.array(z.union([beat, outro])).length(7),
 });
 const correction = z.object({
   minutes: z.number().int().min(1).max(600).nullable(),
@@ -60,15 +71,15 @@ Only use facts in the brief. Never invent a statistic, quote, incident, personal
 When evidence is missing, insert [FIND SOURCE: what to look for] with a concrete search target. No invented URLs.
 Give two equally credible cases. Never predict the outcome or write a verdict. Do not assign a side to anyone who supplied no position. Keep host names out of side arguments. Never quote a term for emphasis, use quotation marks only for exact text. Do not number prompts or refer to segment numbers.`;
 const rules = `Use prompts, never a transcript. Each beat must resolve a problem from its predecessor and force the next question. Rewrite removable beats.
-1 Cold open: A supplied incident or explicitly hypothetical conflict. Invite each host to give a one-sentence position. Leave blanks open.
+1 Cold open: A supplied incident or explicitly hypothetical conflict. Invite each host to give a one-sentence position.
 2 The question: Define terms. Who wins and loses?
 3 Opening positions: Uninterrupted cases, one per host.
 4 Reality test: Compare costs, demo or actual case testing BOTH views.
 5 Hardest challenge: Each host addresses evidence most damaging to their own case.
 6 Verdict: End each talking point and the cue with a question mark. What moved each host? What held up? What rule could listeners use? Leave all outcomes open.
-7 Outro: Ask one unresolved listener question.
-cue is the discussion question. Give 2-4 concise talking points and separate prep tasks for Peter and Val.
-handoff must start with But or So and lead into the next beat on one line. For the outro use an empty string.
+7 Outro: Ask one unresolved listener question. Have Peter prepare a listener question and Val prepare a follow-up.
+cue is the discussion question. Give 2-4 concise talking points. In every segment including Verdict and Outro, fill Peter and Val with separate, concrete preparation tasks even when both positions are blank. Keep each task neutral when that host has no position.
+For each of the first six segments, including Verdict, handoff must start with But or So and lead into the next beat on one line. Only Outro has an empty handoff.
 needs is an array of concrete missing source descriptions without brackets. Use citations for supported facts with a zero-based source index and verbatim excerpt (12+ characters). Use empty arrays if none. Never include timing text.`;
 
 function references(brief: Brief) {
