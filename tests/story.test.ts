@@ -150,6 +150,7 @@ test("reject invalid transitions, missing follow-ups, fabricated citations and t
     (d) => d.segments.pop(),
     (d) => d.runtime++,
     (d) => (d.segments[2].handoff = "And then?"),
+    (d) => (d.segments[2].handoff = "So,"),
     (d) => (d.segments[3].handoff = "But\nwhy?"),
     (d) => (d.segments[6].handoff = "So why?"),
     (d) => d.segments[3].points.pop(),
@@ -167,6 +168,9 @@ test("reject invalid transitions, missing follow-ups, fabricated citations and t
     assert.equal(show.episodes.length, 1);
   }
   const draft = makeDraft();
+  draft.segments[0].handoff = "So, what happens next?";
+  draft.segments[1].handoff = "But, who benefits?";
+  assert.ok(draftSchema.safeParse(draft).success);
   draft.debate.sideB.challenge = "[FIND SOURCE: fees]";
   draft.segments[0].needs = ["fees"];
   draft.segments[1].Val = "Look up [FIND SOURCE: test data]";

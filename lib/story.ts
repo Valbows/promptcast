@@ -66,7 +66,7 @@ const line = z
   .trim()
   .min(1)
   .max(600)
-  .regex(/^[^\r\n]+$/);
+  .regex(/^\S[^\r\n]*$/);
 const url = z.union([z.literal(""), z.url({ protocol: /^https?$/ }).max(4000)]);
 export const sourceSchema = z.object({
   url,
@@ -99,6 +99,7 @@ export const debateSchema = z
       3,
     "Choose three distinct claims.",
   );
+export const handoffPattern = /^(But|So),?[ \t]+\S[^\n\r]*$/;
 export const contentSchema = z.object({
   cue: line,
   points: z.array(line).min(2).max(4),
@@ -141,7 +142,7 @@ export const draftSchema = setupSchema
       if (
         i === 6
           ? s.handoff !== ""
-          : !/^(But|So)[ \t]+\S[^\n\r]*$/.test(s.handoff)
+          : !handoffPattern.test(s.handoff)
       )
         issue(
           roles[i] + ": use a single But or So handoff, except for the outro.",
