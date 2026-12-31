@@ -149,7 +149,6 @@ function writeStory(e: Episode, d: Draft) {
   const changedDebate =
     prior &&
     (prior.claim !== debate.claim ||
-      prior.positions !== debate.positions ||
       !isDeepStrictEqual(prior.sideA, debate.sideA) ||
       !isDeepStrictEqual(prior.sideB, debate.sideB));
   e.story = { brief, opening, debate, version: crypto.randomUUID() };

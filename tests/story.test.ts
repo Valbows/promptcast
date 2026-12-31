@@ -226,12 +226,21 @@ test("preserve IDs and cohost work, invalidate changed evidence, reject concurre
   );
 });
 
-test("rewriting a side makes evidence stale even with the same claim", () => {
+test("only substantive debate edits invalidate evidence across the whole episode", () => {
   const { show, create } = fixture();
   apply(show, create, "Val", [], 0);
   const e = show.episodes[0];
   const before = context(e.segments[0]);
   const draft = readStory(e);
+  draft.debate.positions = "Hosts will choose a side during prep.";
+  apply(
+    show,
+    { type: "editStory", episode: e.id, version: e.story!.version, draft },
+    "Peter",
+    [],
+    1,
+  );
+  assert.equal(before, context(e.segments[0]));
   draft.debate.sideB.reason = "Deployment risks";
   apply(
     show,
