@@ -145,7 +145,13 @@ export function conflict(): never {
 }
 function writeStory(e: Episode, d: Draft) {
   const { brief, opening, debate } = d;
-  const changedClaim = e.story && e.story.debate.claim !== debate.claim;
+  const prior = e.story?.debate;
+  const changedDebate =
+    prior &&
+    (prior.claim !== debate.claim ||
+      prior.positions !== debate.positions ||
+      !isDeepStrictEqual(prior.sideA, debate.sideA) ||
+      !isDeepStrictEqual(prior.sideB, debate.sideB));
   e.story = { brief, opening, debate, version: crypto.randomUUID() };
   e.target = d.runtime;
   e.title = d.title;
@@ -155,7 +161,7 @@ function writeStory(e: Episode, d: Draft) {
     const slot = { minutes, locked, kind, lead: storyLead(opening, i) };
     const segment = e.segments[i] ?? newSegment(slot);
     if (
-      changedClaim ||
+      changedDebate ||
       segment.cue !== cue ||
       !isDeepStrictEqual(segment.story, story)
     ) {

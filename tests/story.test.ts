@@ -226,6 +226,23 @@ test("preserve IDs and cohost work, invalidate changed evidence, reject concurre
   );
 });
 
+test("rewriting a side makes evidence stale even with the same claim", () => {
+  const { show, create } = fixture();
+  apply(show, create, "Val", [], 0);
+  const e = show.episodes[0];
+  const before = context(e.segments[0]);
+  const draft = readStory(e);
+  draft.debate.sideB.reason = "Deployment risks";
+  apply(
+    show,
+    { type: "editStory", episode: e.id, version: e.story!.version, draft },
+    "Val",
+    [],
+    1,
+  );
+  assert.notEqual(before, context(e.segments[0]));
+});
+
 function response(value: unknown) {
   return Response.json({
     status: "completed",
