@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import {
   balance,
+  emptySlot,
   hosts,
   kinds,
   minutes,
@@ -299,16 +300,7 @@ export function SegmentForm({
   move: (delta: number) => void;
   remove: () => void;
 }) {
-  const emptySlots = topic
-    ? episode.segments.filter(
-        (s) =>
-          s.title === s.kind &&
-          !s.cue &&
-          !s.script &&
-          !s.evidence.length &&
-          !Object.keys(s.takes).length,
-      )
-    : [];
+  const emptySlots = topic ? episode.segments.filter(emptySlot) : [];
   const first = emptySlots.find((x) => x.id === selected) || emptySlots[0];
   const [destination, choose] = useState(first?.id || "");
   const target = original || emptySlots.find((x) => x.id === destination);

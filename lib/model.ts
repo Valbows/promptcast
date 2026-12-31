@@ -53,12 +53,41 @@ export type Episode = {
   live?: Live;
   complete: boolean;
 };
+export type Angle = {
+  title: string;
+  cue: string;
+  difference: string;
+  plan: { label: string; minutes: number }[];
+  evidence: Omit<Evidence, "id" | "pinned" | "context">[];
+};
+export const formats = ["Unconfirmed", "Video", "Short"] as const;
+export type PickSource = {
+  url: string;
+  origin: string;
+  format?: (typeof formats)[number];
+  published?: number;
+};
+export type DiscoveryPick = PickSource & {
+  id: string;
+  host: Host;
+  question: string;
+  created: number;
+  version: string;
+  angles: Angle[];
+  preferences: Partial<Record<Host, number>>;
+  minutes?: number;
+  kind?: string;
+  chosen?: string;
+};
 export type Show = {
+  picks?: DiscoveryPick[];
+  queries?: string[];
   imported?: Topic[];
   episodes: Episode[];
   formats: Format[];
 };
 export type Snapshot = Show & {
+  discovery?: { youtube: boolean; oauth: boolean };
   me: Host | null;
   registered: Host[];
   inviteOnly: boolean;
@@ -119,6 +148,16 @@ export function balance(slots: Slot[], target: number) {
 }
 export function slotOf({ kind, minutes, lead, locked }: Slot) {
   return { kind, minutes, lead, locked };
+}
+export function emptySlot(s: Segment) {
+  return (
+    s.title === s.kind &&
+    !s.url &&
+    !s.cue &&
+    !s.script &&
+    !s.evidence.length &&
+    !Object.keys(s.takes).length
+  );
 }
 export function topicOf({ title, cue, url, origin }: Topic) {
   return { title, cue, url, origin };
